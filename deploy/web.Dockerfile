@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /workspace
 RUN npm install -g npm@12.0.2
 COPY package.json package-lock.json ./
