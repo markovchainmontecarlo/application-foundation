@@ -1,0 +1,11 @@
+{
+  "name": "seo",
+  "projectType": "library",
+  "sourceRoot": "tools/seo/src",
+  "tags": ["scope:shared", "platform:neutral", "type:tool"],
+  "targets": {
+    "test": { "command": "vitest run --config tools/seo/vitest.config.mts" },
+    "typecheck": { "command": "tsc --noEmit -p tools/seo/tsconfig.json" },
+    "lint": { "command": "eslint tools/seo" }
+  }
+}

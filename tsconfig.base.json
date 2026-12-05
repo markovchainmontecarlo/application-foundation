@@ -1,0 +1,58 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "rootDir": ".",
+    "sourceMap": true,
+    "declaration": false,
+    "moduleResolution": "bundler",
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "es2022",
+    "module": "esnext",
+    "lib": [
+      "es2022",
+      "dom"
+    ],
+    "skipLibCheck": true,
+    "skipDefaultLibCheck": true,
+    "strict": true,
+    "paths": {
+      "@application-foundation/shared-ui": [
+        "libs/shared/ui/src/index.ts"
+      ],
+      "@application-foundation/shared-identity": [
+        "libs/shared/identity/src/index.ts"
+      ],
+      "@application-foundation/shared-ui/*": [
+        "libs/shared/ui/src/*"
+      ],
+      "@application-foundation/shared-account": [
+        "libs/shared/account/src/index.tsx"
+      ],
+      "@application-foundation/shared-identity/consumer": [
+        "libs/shared/identity/src/consumer.ts"
+      ],
+      "@application-foundation/shared-identity/platform": [
+        "libs/shared/identity/src/platform.ts"
+      ],
+      "@application-foundation/app-feature": [
+        "./libs/app/frontend/feature/src/index.ts"
+      ],
+      "@application-foundation/app-feature-api": [
+        "./libs/app/api/src/index.ts"
+      ],
+      "@application-foundation/app-api-client": [
+        "./libs/app/frontend/api-client/src/index.ts"
+      ],
+      "@application-foundation/app-data-access": [
+        "./libs/app/frontend/data-access/src/index.ts"
+      ]
+    },
+    "baseUrl": "."
+  },
+  "exclude": [
+    "node_modules",
+    "tmp"
+  ]
+}

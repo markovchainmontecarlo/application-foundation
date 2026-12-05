@@ -1,0 +1,48 @@
+@import '../../../libs/shared/ui/src/styles.css';
+@source '../../../libs/<%= name %>/frontend/feature/src';
+/* Editable starting values. Define the product's own visual identity here. */
+:root {
+  /* Primitive palette: the only declarations that hold raw colors. */
+  --<%= name %>-paper: #f7f7f5;
+  --<%= name %>-ink: #202524;
+  --<%= name %>-white: #fff;
+  --<%= name %>-pine: #253f38;
+  --<%= name %>-mist: #e9eeeb;
+  --<%= name %>-fog: #ecefed;
+  --<%= name %>-stone: #59635f;
+  --<%= name %>-sand: #dfc28b;
+  --<%= name %>-berry: #a52835;
+  --<%= name %>-line: #d3dad6;
+  --<%= name %>-field: #b9c4bf;
+  --<%= name %>-teal: #467667;
+  /* Semantic roles. */
+  --background: var(--<%= name %>-paper);
+  --foreground: var(--<%= name %>-ink);
+  --card: var(--<%= name %>-white);
+  --card-foreground: var(--<%= name %>-ink);
+  --primary: var(--<%= name %>-pine);
+  --primary-foreground: var(--<%= name %>-white);
+  --secondary: var(--<%= name %>-mist);
+  --secondary-foreground: var(--<%= name %>-pine);
+  --muted: var(--<%= name %>-fog);
+  --muted-foreground: var(--<%= name %>-stone);
+  --accent: var(--<%= name %>-sand);
+  --accent-foreground: var(--<%= name %>-ink);
+  --destructive: var(--<%= name %>-berry);
+  --border: var(--<%= name %>-line);
+  --input: var(--<%= name %>-field);
+  --ring: var(--<%= name %>-teal);
+  --radius: 0.5rem;
+  --font-body: Arial, sans-serif;
+  --font-heading: Arial, sans-serif;
+  --heading-weight: 700;
+  /* Component tokens. */
+  --control-radius: 0.5rem;
+  --control-height: 2.75rem;
+  --control-padding-inline: 1rem;
+}
+/* Layout lives in feature markup as Tailwind utilities; keep this file to tokens and effects. */
+body {
+  background: var(--background);
+  color: var(--foreground);
+}

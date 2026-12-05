@@ -1,0 +1,13 @@
+# shared-identity contributor routing
+
+Read [root guidance](../../../AGENTS.md).
+
+Verification: run `npm run verify` from the repository root, then `npm run test:e2e` with local services; [the identity suite](../../../tests/identity.spec.ts) covers grants, revocation, origin checks and session isolation.
+
+## Local platform usage
+
+Run `npm run services:up`, `npm run identity:migrate`, then `npm run dev:identity` (port 4441). Platform configuration is in `apps/identity-api/.env.example`; production must supply its own secret, trusted origins and database. Products use `readProductEnvironment`, `createIdentityConsumer`, and `identityHandler` from `@application-foundation/shared-identity/consumer`; they never receive the platform database URL. The consumer's `api.getAccess` returns `granted` (with the verified identity), `unauthenticated` (upstream 401) or `denied` (upstream 403, no product grant) and throws when identity is unavailable; `api.getSession` derives from it and returns the identity or `null`.
+
+Register/verify through a product's `AccountGate` or the identity API. Grant or revoke access explicitly with `npm run identity:access -- grant user@example.test app` or `npm run identity:access -- revoke user@example.test app`. This is an operator command, not an end-user purchase flow. Signup alone does not grant a product. Billing is not implemented.
+
+Local products use the same hostname, so provider cookies are shared across ports. Distinct production domains require a deliberately configured native provider sign-in flow; this local evidence does not establish cross-domain SSO.

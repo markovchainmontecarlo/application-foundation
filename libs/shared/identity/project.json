@@ -1,0 +1,7 @@
+{
+  "name": "shared-identity",
+  "sourceRoot": "libs/shared/identity/src",
+  "projectType": "library",
+  "tags": ["scope:shared", "platform:backend", "type:infrastructure"],
+  "targets": {}
+}

@@ -1,0 +1,15 @@
+{
+  "profile": "custom",
+  "delivery": "skills",
+  "workflows": [
+    "propose",
+    "explore",
+    "apply",
+    "update",
+    "sync",
+    "verify"
+  ],
+  "telemetry": {
+    "enabled": false
+  }
+}

@@ -1,0 +1,6 @@
+import { Link } from 'react-router-dom';
+export function Login() {
+ return <main className="mx-auto max-w-[70rem] p-[clamp(1rem,5vw,4rem)]"><p>UI preview · <%= title %></p><h1>Login</h1>
+ <p>Product-owned screen. Visual composition and behavior remain to be implemented.</p>
+ <nav aria-label="Preview pages" className="flex flex-wrap gap-4 [&_a]:text-primary"><Link to="/">Marketing</Link><Link to="/login">Login</Link><Link to="/dashboard">Dashboard</Link></nav></main>;
+}

@@ -1,0 +1,5 @@
+# Feature routing
+Own page markup and interactions here. Run `npx nx lint <%= name %>-feature` and the product checks.
+Read [root](../../../../AGENTS.md).
+
+For UI changes, follow the [design-system skill](../../../../.agents/skills/design-system/SKILL.md): inspect and reuse applicable controls from `@application-foundation/shared-ui` ([shared UI](../../../shared/ui/AGENTS.md)) before writing new markup, change token values in `apps/<%= name %>/src/styles.css`, and compose layout here with Tailwind utilities.

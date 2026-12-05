@@ -1,0 +1,14 @@
+{
+  "generators": {
+    "product": {
+      "factory": "./src/generators/product/generator",
+      "schema": "./src/generators/product/schema.json",
+      "description": "Create an Application Foundation product with thin React/Nest apps, a Hello world landing page, feature ownership, contributor routing and local verification."
+    },
+    "product-ui": {
+      "factory": "./src/generators/product-ui/generator",
+      "schema": "./src/generators/product-ui/schema.json",
+      "description": "Generate a thin preview app, three editable feature screens, semantic tokens, contributor routing and local browser/SEO checks."
+    }
+  }
+}

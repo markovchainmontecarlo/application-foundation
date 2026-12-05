@@ -1,0 +1,23 @@
+{
+  "name": "eslint-plugin-architecture",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "tools/eslint-plugin-architecture",
+  "projectType": "library",
+  "tags": ["scope:shared", "platform:neutral", "type:tool"],
+  "targets": {
+    "test": {
+      "command": "vitest run --config tools/eslint-plugin-architecture/vitest.config.mts",
+      "cache": false
+    },
+    "lint-graph": {
+      "command": "depcruise --config .dependency-cruiser.mjs --output-type err-long .",
+      "options": { "cwd": "{workspaceRoot}" },
+      "cache": true,
+      "inputs": [
+        "{workspaceRoot}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json}",
+        "!{workspaceRoot}/{dist,out-tsc,.nx,node_modules,tmp}/**",
+        { "externalDependencies": ["dependency-cruiser", "nx"] }
+      ]
+    }
+  }
+}

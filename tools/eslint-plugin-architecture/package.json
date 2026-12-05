@@ -1,0 +1,44 @@
+{
+  "name": "@application-foundation/eslint-plugin-architecture",
+  "version": "0.3.0",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./index.mjs",
+    "./nx": "./nx.mjs",
+    "./stylelint": "./stylelint.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "nx.mjs",
+    "policy.mjs",
+    "module-sources.mjs",
+    "colors.mjs",
+    "stylelint.mjs",
+    "rules",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.22.0 <23"
+  },
+  "dependencies": {
+    "eslint-plugin-import": "^2.32.0"
+  },
+  "peerDependencies": {
+    "eslint": ">=9.39.0 <10",
+    "stylelint": ">=17.16.0 <18",
+    "@nx/devkit": "23.2.0",
+    "@nx/eslint-plugin": "23.2.0"
+  },
+  "peerDependenciesMeta": {
+    "stylelint": {
+      "optional": true
+    },
+    "@nx/devkit": {
+      "optional": true
+    },
+    "@nx/eslint-plugin": {
+      "optional": true
+    }
+  }
+}

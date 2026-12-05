@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "ApplicationFoundationProduct",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Lowercase kebab-case product name",
+      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+    },
+    "webPort": {
+      "type": "number",
+      "description": "Dedicated local web port",
+      "minimum": 1024,
+      "maximum": 65535
+    },
+    "apiPort": {
+      "type": "number",
+      "description": "Dedicated local API port",
+      "minimum": 1024,
+      "maximum": 65535
+    }
+  },
+  "required": ["name", "webPort", "apiPort"],
+  "additionalProperties": false,
+  "description": "Generate a Application Foundation product on the single supported stack: React/Vite, NestJS, PostgreSQL and the shared Better Auth identity service; business requirements remain product-owned."
+}

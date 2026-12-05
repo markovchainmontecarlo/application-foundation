@@ -1,0 +1,6 @@
+{
+  "name": "shared-account",
+  "sourceRoot": "libs/shared/account/src",
+  "projectType": "library",
+  "tags": ["scope:shared", "platform:frontend", "type:feature"]
+}

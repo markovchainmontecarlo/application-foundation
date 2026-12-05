@@ -1,0 +1,29 @@
+{
+  "name": "scaffolding",
+  "projectType": "library",
+  "sourceRoot": "tools/scaffolding/src",
+  "tags": ["scope:shared", "platform:neutral", "type:tool"],
+  "targets": {
+    "test": {
+      "command": "vitest run --config tools/scaffolding/vitest.config.mts"
+    },
+    "typecheck": {
+      "command": "tsc --noEmit -p tools/scaffolding/tsconfig.json"
+    },
+    "smoke": {
+      "command": "tsx --tsconfig tsconfig.base.json tools/scaffolding/smoke.ts",
+      "cache": false
+    },
+    "lint": {
+      "command": "eslint tools/scaffolding/src tools/scaffolding/smoke.ts tools/scaffolding/journey.ts"
+    },
+    "smoke-ui": {
+      "command": "tsx --tsconfig tsconfig.base.json tools/scaffolding/smoke.ts --ui",
+      "cache": false
+    },
+    "smoke-journey": {
+      "command": "tsx --tsconfig tsconfig.base.json tools/scaffolding/smoke.ts --journey",
+      "cache": false
+    }
+  }
+}

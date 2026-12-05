@@ -1,0 +1,4 @@
+# <%= title %> contributor routing
+Run `npx nx serve <%= name %>`, `npx nx run-many -t build,typecheck,lint,seo,test-ui -p <%= name %>`.
+Read [root](../../AGENTS.md).
+Generated source is editable; do not rerun generation over this app. The initial pages are scaffolds, not completed UI.

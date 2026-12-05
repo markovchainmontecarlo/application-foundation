@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      nx:
+        patterns: ['nx', '@nx/*']
+      nest:
+        patterns: ['@nestjs/*']
+      vitest:
+        patterns: ['vitest', '@vitest/*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /deploy
+    schedule:
+      interval: weekly

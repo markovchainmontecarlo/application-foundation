@@ -1,0 +1,19 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "base-nova",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "libs/shared/ui/src/styles.css",
+    "baseColor": "neutral",
+    "cssVariables": true
+  },
+  "aliases": {
+    "components": "@application-foundation/shared-ui/components",
+    "ui": "@application-foundation/shared-ui/components",
+    "utils": "@application-foundation/shared-ui/utils",
+    "lib": "@application-foundation/shared-ui",
+    "hooks": "@application-foundation/shared-ui/hooks"
+  }
+}

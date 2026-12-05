@@ -1,0 +1,11 @@
+node_modules
+dist
+.nx
+package-lock.json
+libs/*/frontend/api-client/generated
+libs/*/frontend/api-client/src/schema.d.ts
+libs/*/api/migrations
+handoffs
+
+test-results
+playwright-report

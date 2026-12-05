@@ -1,0 +1,7 @@
+# Architecture lint plugin routing
+
+Read [root guidance](../../AGENTS.md). [Usage and the rule matrix](README.md) describe current behavior.
+
+The portable package entrypoint has no Nx runtime import; consumers explicitly select presentation, domain, app, backend, data-access and styled source locations. The `/stylelint` entrypoint provides the stylesheet color-ownership rule (optional Stylelint peer). The optional `/nx` entrypoint derives project policy from native Nx project tags only: add or correct `scope:`, `platform:` and `type:` tags in project metadata instead of listing products in ESLint or Stylelint configuration. Add a custom rule only for an accepted constraint that native `@nx/enforce-module-boundaries` configuration or another maintained rule cannot express without losing coverage, with positive and negative fixtures, and update the matrix in the same change. The repository-only [dependency-cruiser.mjs](dependency-cruiser.mjs) derives the file-graph configuration from the same policy owner; it is not a package export, and its `lint-graph` target runs in root `npm run lint`. Lint does not establish runtime authorization, data integrity, visual conformance or observability.
+
+Verify with `npm run test:architecture` (including real tarball consumers) and `npm run lint`. Root `npm run verify` includes this package target. Keep packing local; publication is a separate effect.

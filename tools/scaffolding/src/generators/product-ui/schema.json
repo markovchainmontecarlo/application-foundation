@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "title": "Application Foundation product UI",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "New product name in kebab-case. Existing destinations are never overwritten."
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1024,
+      "maximum": 65535,
+      "description": "Local preview port; must be unused by configured apps."
+    }
+  },
+  "required": ["name", "port"],
+  "description": "Scaffold independent product UI previews using native Nx composition."
+}

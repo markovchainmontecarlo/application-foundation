@@ -1,0 +1,49 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm install -g npm@12.0.2
+      - run: npm ci
+      - run: npm run verify
+        env:
+          NX_DAEMON: 'false'
+      - run: npx nx run scaffolding:smoke
+      - run: npm run seo
+        env:
+          NX_DAEMON: 'false'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local-seo-reports
+          path: artifacts/seo/
+          if-no-files-found: warn
+      - run: git diff --exit-code -- 'libs/*/frontend/api-client'
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run package:api && npm audit --prefix dist/apps/app-api --omit=dev --audit-level=high
+      - run: npm run services:up && npm run identity:migrate
+      - run: >-
+          psql "postgresql://foundation:local-development-only@127.0.0.1:5440/postgres" -v ON_ERROR_STOP=1
+          -c "CREATE ROLE app LOGIN PASSWORD 'local-app-only'"
+          -c "CREATE DATABASE app OWNER app"
+          && npm run db:migrate
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npx nx run scaffolding:smoke-journey
+        env:
+          NX_DAEMON: 'false'
+          FOUNDATION_JOURNEY_POSTGRES_URL: postgresql://foundation:local-development-only@127.0.0.1:5440/postgres
+          FOUNDATION_JOURNEY_SMTP_URL: smtp://127.0.0.1:1040
+          FOUNDATION_JOURNEY_MAILPIT_URL: http://127.0.0.1:8040
+      - if: always()
+        run: docker compose down
+      - run: docker build -f deploy/api.Dockerfile -t application-foundation-api:check .
+      - run: docker build -f deploy/web.Dockerfile -t application-foundation-web:check .

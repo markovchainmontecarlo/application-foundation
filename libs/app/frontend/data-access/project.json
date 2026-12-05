@@ -1,0 +1,13 @@
+{
+  "name": "app-data-access",
+  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/app/frontend/data-access/src",
+  "projectType": "library",
+  "tags": [
+    "scope:app",
+    "platform:frontend",
+    "type:data-access"
+  ],
+  "// targets": "to see all targets run: nx show project app-data-access --web",
+  "targets": {}
+}

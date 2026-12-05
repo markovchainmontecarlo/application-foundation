@@ -1,0 +1,41 @@
+schema: spec-driven
+context: |
+  This repository is the Application Foundation Nx monorepo: an
+  architecture-opinionated white-label foundation from which independently owned
+  applications are generated, with deliberately shared capabilities. Read AGENTS.md, GOVERNANCE.md and the closest applicable
+  nested AGENTS.md before proposing changes; Governance owns engineering,
+  verification and effect rules, including minimum necessary machinery.
+  openspec/specs/ holds accepted living specifications. Existing source
+  behavior, plans, discovery notes and agent reports are evidence, not
+  accepted requirements, until a specification states them.
+  Changes are ignored temporary local workspaces; they do not provide
+  Git-retained proposal or task history. Keep required investigation context
+  inside the active change folder, outside specs/, linked from proposal or
+  design: retained evidence in evidence/ and disposable working files in
+  scratch/, using repository-relative paths. Tasks remain the implementation
+  checklist; supporting records are evidence, not another backlog.
+  A completed checklist, synchronized change or valid document is not proof
+  of verified behavior or goal achievement.
+
+  Generated completion suggestions to archive, including CLI fallbacks, do not apply here. Complete work by synchronizing specs, verifying implementation and removing only the completed temporary change folder; do not invoke archive for routine completion.
+rules:
+  proposal:
+    - State the intended outcome, scope, non-goals and observable acceptance evidence.
+    - Distinguish changed requirements from implementation-only work; do not invent requirements to satisfy the schema.
+  specs:
+    - Preserve existing requirements and scenarios unless an explicit delta changes them.
+    - State observable behavior, failure outcomes and authority boundaries using testable scenarios.
+    - Give each requirement one canonical owner and link related contracts; do not duplicate whole specifications.
+    - Separate durable constraints from temporary implementation plans.
+  design:
+    - Investigate existing owners and native platform capabilities before adding mechanisms.
+    - When proposing additional machinery, explain the demonstrated need and why instructions, deletion, configuration or an existing owner are insufficient. Keep this explanation proportionate within the existing design text; do not add an artifact or approval step.
+  tasks:
+    - Give each task a concrete verification method appropriate to the affected behavior.
+    - Include verification of the implementation against the proposed requirements and scenarios before completion.
+operations:
+  apply:
+    guidance:
+      - Run affected checks and retain their actual outcomes; distinguish local fixtures from live-provider or production evidence.
+      - Do not silently change accepted scope or weaken requirements to accommodate implementation defects.
+      - After synchronization, verification and completed tasks, remove only the completed temporary change folder. Do not keep a historical archive by default; never remove unrelated active changes.

@@ -1,0 +1,7 @@
+{
+  "name": "shared-ui",
+  "sourceRoot": "libs/shared/ui/src",
+  "projectType": "library",
+  "tags": ["scope:shared", "platform:frontend", "type:ui"],
+  "targets": {}
+}

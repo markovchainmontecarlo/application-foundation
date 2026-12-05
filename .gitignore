@@ -1,0 +1,22 @@
+node_modules/
+dist/
+.nx/
+.env
+.env.*
+!.env.example
+!.env.example__tmpl__
+coverage/
+test-results/
+playwright-report/
+handoffs/
+
+vite.config.*.timestamp*
+vitest.config.*.timestamp*
+.env.local
+
+artifacts/
+
+.DS_Store
+
+# OpenSpec changes are temporary local working plans
+openspec/changes/
