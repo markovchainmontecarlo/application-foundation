@@ -36,17 +36,17 @@
       "@application-foundation/shared-identity/platform": [
         "libs/shared/identity/src/platform.ts"
       ],
-      "@application-foundation/app-feature": [
-        "./libs/app/frontend/feature/src/index.ts"
+      "@application-foundation/feature/*": [
+        "./libs/*/frontend/feature/src/index.ts"
       ],
-      "@application-foundation/app-feature-api": [
-        "./libs/app/api/src/index.ts"
+      "@application-foundation/feature-api/*": [
+        "./libs/*/api/src/index.ts"
       ],
-      "@application-foundation/app-api-client": [
-        "./libs/app/frontend/api-client/src/index.ts"
+      "@application-foundation/api-client/*": [
+        "./libs/*/frontend/api-client/src/index.ts"
       ],
-      "@application-foundation/app-data-access": [
-        "./libs/app/frontend/data-access/src/index.ts"
+      "@application-foundation/data-access/*": [
+        "./libs/*/frontend/data-access/src/index.ts"
       ]
     },
     "baseUrl": "."

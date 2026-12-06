@@ -39,16 +39,16 @@ const RENDER = '\nexport const JobList = () => <ul><li>Job</li></ul>;\n';
 
 describe('architecture/no-transport-in-presentation', () => {
   const refused = [
-    ['static generated client import', "import { client } from '@application-foundation/demo-api-client';"],
+    ['static generated client import', "import { client } from '@application-foundation/api-client/demo';"],
     ['type-only generated schema import', "import type { paths } from '../../api-client/src/schema.d';"],
     ['generated OpenAPI document', "import spec from '../../api-client/generated/openapi.json';"],
-    ['re-export of generated client', "export * from '@application-foundation/demo-api-client';"],
+    ['re-export of generated client', "export * from '@application-foundation/api-client/demo';"],
     ['named re-export of HTTP client', "export { default as createClient } from 'openapi-fetch';"],
     ['literal dynamic ORM import', "const orm = import('drizzle-orm');"],
     ['template-literal dynamic Nest import', 'const nest = import(`@nestjs/common`);'],
     ['literal require of database driver', "const pg = require('pg');"],
     ['import-equals require of HTTP client', "import axios = require('axios');"],
-    ['type-level import of generated client', "type Client = typeof import('@application-foundation/demo-api-client');"],
+    ['type-level import of generated client', "type Client = typeof import('@application-foundation/api-client/demo');"],
     ['backend DTO validation', "import { IsString } from 'class-validator';"],
   ];
   it.each(refused)('refuses %s in a JSX module', (_case, statement) => {
@@ -81,7 +81,7 @@ describe('architecture/no-transport-in-presentation', () => {
     const messages = lint(
       'no-transport-in-presentation',
       [
-        "import { useJobs, type JobSummary } from '@application-foundation/demo-data-access';",
+        "import { useJobs, type JobSummary } from '@application-foundation/data-access/demo';",
         "import { Button } from '@application-foundation/shared-ui';",
         "import { AccountGate } from '@application-foundation/shared-account';",
         "import { createAuthClient } from 'better-auth/react';",
@@ -100,7 +100,7 @@ describe('architecture/no-transport-in-presentation', () => {
   it('does not treat a module without JSX as presentation', () => {
     const messages = lint(
       'no-transport-in-presentation',
-      "import { client } from '@application-foundation/demo-api-client';\nexport const load = () => client.GET('/api/jobs');\n",
+      "import { client } from '@application-foundation/api-client/demo';\nexport const load = () => client.GET('/api/jobs');\n",
       'libs/demo/feature/src/adapter.tsx',
     );
     expect(messages).toEqual([]);
@@ -117,7 +117,7 @@ describe('architecture/pure-domain', () => {
     ["import createClient from 'openapi-fetch';", 'HTTP client'],
     ["import Stripe from 'stripe';", 'provider integration'],
     ["import { betterAuth } from 'better-auth';", 'provider integration'],
-    ["export * from '@application-foundation/demo-api-client';", 'generated API transport'],
+    ["export * from '@application-foundation/api-client/demo';", 'generated API transport'],
     ["const pg = require('pg');", 'persistence'],
     ["const query = import('@tanstack/query-core');", 'UI framework'],
   ];
@@ -236,7 +236,7 @@ describe('architecture/thin-app', () => {
   it.each([
     ['named useQuery import', "import { useQuery } from '@tanstack/react-query';\nexport const x = useQuery;", APP_VIEW, 'hook'],
     ['named useMutation import', "import { useMutation as m } from '@tanstack/react-query';\nexport const x = m;", APP_VIEW, 'hook'],
-    ['generated client', "import { api } from '@application-foundation/demo-api-client';\nexport const x = api;", APP_VIEW, 'refused'],
+    ['generated client', "import { api } from '@application-foundation/api-client/demo';\nexport const x = api;", APP_VIEW, 'refused'],
     ['database driver', "import { Pool } from 'pg';\nexport const x = Pool;", APP_API, 'refused'],
     ['ORM', "export const db = import('drizzle-orm/node-postgres');", APP_API, 'refused'],
     ['HTTP client', "import createClient from 'openapi-fetch';\nexport const x = createClient;", APP_VIEW, 'refused'],
@@ -375,7 +375,7 @@ describe('architecture/ui-owned-contracts', () => {
         'architecture/ui-owned-contracts': 'error',
         '@typescript-eslint/explicit-module-boundary-types': 'error',
       },
-      "import { useQuery, type UseQueryResult } from '@tanstack/react-query';\nimport { api, type components, type paths } from '@application-foundation/demo-api-client';\n" +
+      "import { useQuery, type UseQueryResult } from '@tanstack/react-query';\nimport { api, type components, type paths } from '@application-foundation/api-client/demo';\n" +
         code,
       DATA_ACCESS,
     );
@@ -393,8 +393,8 @@ describe('architecture/ui-owned-contracts', () => {
     ['generated hook result', "export function useNotes(): UseQueryResult<components['schemas']['NoteDto'][]> { return useQuery({ queryKey: ['n'], queryFn: async () => [] as components['schemas']['NoteDto'][] }); }"],
     ['generated path result', "export const load = async (): Promise<paths['/api/notes']['get']> => { throw Error('x'); };"],
     ['client-derived result', 'export type Result = ReturnType<typeof api.GET>;'],
-    ['re-exported generated types', "export type { components } from '@application-foundation/demo-api-client';"],
-    ['re-exported generated module', "export * from '@application-foundation/demo-api-client';"],
+    ['re-exported generated types', "export type { components } from '@application-foundation/api-client/demo';"],
+    ['re-exported generated module', "export * from '@application-foundation/api-client/demo';"],
     ['locally aliased then exported', "type Dto = components['schemas']['NoteDto'];\ninterface View { dto: Dto }\nexport type { View };"],
   ])('refuses %s', (_case, code) => {
     const messages = contracts(code);
@@ -433,11 +433,11 @@ describe('documented portable configuration', () => {
     const snippet = text.split('```js')[2].split('```')[0];
     const config = await import(`data:text/javascript,${encodeURIComponent(snippet.replace("'typescript-eslint'", JSON.stringify(import.meta.resolve('typescript-eslint'))).replace("'@application-foundation/eslint-plugin-architecture'", JSON.stringify(new URL('./index.mjs', import.meta.url).href)))}`);
     expect(linter.verify('export interface Note { title: string }', config.default, { filename: 'src/data/notes.ts' })).toEqual([]);
-    expect(linter.verify("import type { components } from '@application-foundation/demo-api-client'; export type { components };", config.default, { filename: 'src/data/notes.ts' }).map(m => m.ruleId)).toContain('architecture/ui-owned-contracts');
+    expect(linter.verify("import type { components } from '@application-foundation/api-client/demo'; export type { components };", config.default, { filename: 'src/data/notes.ts' }).map(m => m.ruleId)).toContain('architecture/ui-owned-contracts');
   });
 });
 
 it('permits UI-owned class fields and private generated helpers', () => {
-  const code = "import type { components } from '@application-foundation/demo-api-client'; export class Note { title!: string; private dto!: components['schemas']['NoteDto']; #other!: components['schemas']['NoteDto']; constructor(private hidden: components['schemas']['NoteDto']) {} }";
+  const code = "import type { components } from '@application-foundation/api-client/demo'; export class Note { title!: string; private dto!: components['schemas']['NoteDto']; #other!: components['schemas']['NoteDto']; constructor(private hidden: components['schemas']['NoteDto']) {} }";
   expect(lint('ui-owned-contracts', code, 'libs/demo/data-access/src/index.ts')).toEqual([]);
 });

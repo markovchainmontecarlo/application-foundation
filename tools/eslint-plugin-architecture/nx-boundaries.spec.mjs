@@ -82,7 +82,7 @@ describe('native Nx boundaries through the root config', () => {
       // before tag constraints, which would hide the scope refusal under test.
       const messages = await lint(
         'libs/shared/ui/src/architecture-shared-to-product.ts',
-        "import { api } from '@application-foundation/app-api-client';\nexport const client = api;\n",
+        "import { api } from '@application-foundation/api-client/app';\nexport const client = api;\n",
       );
       const errors = errorsFrom(messages, BOUNDARY_RULE);
       expect(errors).toHaveLength(1);
@@ -96,7 +96,7 @@ describe('native Nx boundaries through the root config', () => {
     async () => {
       const messages = await lint(
         'libs/app/frontend/feature/src/architecture-platform.ts',
-        "import * as api from '@application-foundation/app-feature-api';\nexport const backend = api;\n",
+        "import * as api from '@application-foundation/feature-api/app';\nexport const backend = api;\n",
       );
       const errors = errorsFrom(messages, BOUNDARY_RULE);
       expect(errors).toHaveLength(1);
@@ -110,7 +110,7 @@ describe('native Nx boundaries through the root config', () => {
     async () => {
       const messages = await lint(
         'libs/shared/ui/src/architecture-dynamic.ts',
-        "export const load = () => import('@application-foundation/app-data-access');\n",
+        "export const load = () => import('@application-foundation/data-access/app');\n",
       );
       expect(errorsFrom(messages, BOUNDARY_RULE)).toHaveLength(1);
     },
@@ -124,7 +124,7 @@ describe('native Nx boundaries through the root config', () => {
         'libs/app/frontend/feature/src/architecture-allowed.tsx',
         [
           "import { Button } from '@application-foundation/shared-ui';",
-          "import * as profile from '@application-foundation/app-data-access';",
+          "import * as profile from '@application-foundation/data-access/app';",
           'export const View = () => <Button>{String(Object.keys(profile).length)}</Button>;',
           '',
         ].join('\n'),
@@ -142,7 +142,7 @@ describe('custom architecture rules through the root config', () => {
       const messages = await lint(
         'libs/app/frontend/feature/src/architecture-transport.tsx',
         [
-          "import * as transport from '@application-foundation/app-api-client';",
+          "import * as transport from '@application-foundation/api-client/app';",
           'export const View = () => <p>{String(transport)}</p>;',
           '',
         ].join('\n'),
@@ -164,7 +164,7 @@ describe('custom architecture rules through the root config', () => {
       const messages = await lint(
         'libs/app/frontend/data-access/src/architecture-adapter.ts',
         [
-          "import * as transport from '@application-foundation/app-api-client';",
+          "import * as transport from '@application-foundation/api-client/app';",
           'export const adapter: object = transport;',
           '',
         ].join('\n'),
@@ -199,7 +199,7 @@ describe('layer policy through the root config', () => {
     async () => {
       const messages = await lint(
         'libs/app/frontend/feature/src/architecture-layer.ts',
-        "import { api } from '@application-foundation/app-api-client';\nexport const client = api;\n",
+        "import { api } from '@application-foundation/api-client/app';\nexport const client = api;\n",
       );
       const errors = errorsFrom(messages, BOUNDARY_RULE);
       expect(errors).toHaveLength(1);
@@ -289,8 +289,8 @@ describe('layer policy through the root config', () => {
 describe('repaired boundaries through the root configuration', () => {
   it('refuses separate generated exports and public class fields', async () => {
     for (const code of [
-      "import type { components } from '@application-foundation/app-api-client'; export type { components as Model };",
-      "import type { components } from '@application-foundation/app-api-client'; export class Note { dto!: components['schemas']['ProfileDto']; }",
+      "import type { components } from '@application-foundation/api-client/app'; export type { components as Model };",
+      "import type { components } from '@application-foundation/api-client/app'; export class Note { dto!: components['schemas']['ProfileDto']; }",
     ]) expect(errorsFrom(await lint('libs/app/frontend/data-access/src/contract-probe.ts', code), 'architecture/ui-owned-contracts')).toHaveLength(1);
   }, LINT_TIMEOUT);
   it('refuses direct provider operations and own-barrel backend imports', async () => {

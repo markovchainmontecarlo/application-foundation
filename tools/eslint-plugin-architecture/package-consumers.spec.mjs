@@ -162,7 +162,7 @@ it('installs the tarball in independent non-Nx and Nx consumers', () => {
         put(
           cwd,
           'view.tsx',
-          "import { client } from '@application-foundation/demo-api-client'; export const View = () => <p>{String(client)}</p>;\n",
+          "import { client } from '@application-foundation/api-client/demo'; export const View = () => <p>{String(client)}</p>;\n",
         );
         let messages;
         try {

@@ -43,7 +43,6 @@ function seedWorkspace(): Tree {
     }),
   );
   tree.write('eslint.config.mjs', 'export default [];\n');
-  tree.write('docs/capabilities.md', '# Capabilities\n');
   return tree;
 }
 
@@ -65,14 +64,6 @@ describe('product preflight', () => {
     await expect(
       product(tree, { name: 'existing', webPort: 4500, apiPort: 4501 }),
     ).rejects.toThrow('already exists');
-    expect(tree.listChanges()).toEqual(before);
-  });
-  it('refuses a missing capability index without mutations', async () => {
-    const tree = createTreeWithEmptyWorkspace();
-    const before = tree.listChanges();
-    await expect(
-      product(tree, { name: 'orphan', webPort: 4500, apiPort: 4501 }),
-    ).rejects.toThrow('capability index');
     expect(tree.listChanges()).toEqual(before);
   });
 });
@@ -224,20 +215,20 @@ describe('single supported stack', () => {
     expect(targets['db-migrate'].options.env.DOTENV_CONFIG_PATH).toBe(
       'apps/authed-api/.env.example',
     );
+    expect(targets['db-provision'].options.command).toContain('tools/provision.ts');
+    expect(targets['db-provision'].options.env.DOTENV_CONFIG_PATH).toBe(
+      'apps/authed-api/.env.example',
+    );
   });
 
   it('documents executable local setup through the generated web owner', () => {
     const agents = tree.read('apps/authed-web/AGENTS.md', 'utf8')!;
     for (const step of [
-      'CREATE ROLE authed LOGIN',
-      'CREATE DATABASE authed OWNER authed',
+      'npm run app:start -- authed',
+      'npx nx run authed-api:db-provision',
       'npx nx run authed-api:db-migrate',
       'npx nx run authed-api:db-generate',
-      'TRUSTED_ORIGINS',
-      'preserving every existing origin',
-      'http://127.0.0.1:4700',
       'npm run identity:access -- grant',
-      'DOTENV_CONFIG_PATH=apps/authed-api/.env.example',
       'npm run lint',
     ])
       expect(agents).toContain(step);

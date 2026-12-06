@@ -5,7 +5,7 @@ import { ValidationPipe, Logger } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 
-import { POOL } from '@application-foundation/app-feature-api';
+import { POOL } from '@application-foundation/feature-api/app';
 import { readProductEnvironment as readEnvironment, identityHandler } from '@application-foundation/shared-identity/consumer';
 import { AppModule } from './app/app.module';
 async function bootstrap() {

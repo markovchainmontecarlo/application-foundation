@@ -40,6 +40,9 @@ export default async function productUi(
         throw Error('Port already configured in another app');
     }
   }
+  // The fixed `@application-foundation/feature/*` pattern resolves the feature
+  // library; restore the per-library path entry the native generator adds.
+  const paths = tree.read('tsconfig.base.json');
   await applicationGenerator(tree, {
     directory: `apps/${name}`,
     name,
@@ -59,7 +62,7 @@ export default async function productUi(
   await libraryGenerator(tree, {
     directory: `libs/${name}/frontend/feature`,
     name: `${name}-feature`,
-    importPath: `@application-foundation/${name}-feature`,
+    importPath: `@application-foundation/feature/${name}`,
     style: 'css',
     component: false,
     bundler: 'none',
@@ -70,6 +73,7 @@ export default async function productUi(
     skipFormat: true,
     tags: `scope:${name},platform:frontend,type:feature`,
   });
+  if (paths) tree.write('tsconfig.base.json', paths);
   for (const file of tree.children(`apps/${name}/src/app`))
     tree.delete(`apps/${name}/src/app/${file}`);
   const title = name

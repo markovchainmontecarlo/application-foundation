@@ -1,4 +1,4 @@
 import { Module } from '@nestjs/common';
-import { ProductApiModule } from '@application-foundation/<%= name %>-feature-api';
+import { ProductApiModule } from '@application-foundation/feature-api/<%= name %>';
 @Module({imports:[ProductApiModule]})
 export class AppModule {}

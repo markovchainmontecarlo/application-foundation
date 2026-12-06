@@ -2,7 +2,6 @@ import { fileURLToPath } from 'node:url';
 import {
   generateFiles,
   getProjects,
-  updateJson,
   updateProjectConfiguration,
   type Tree,
 } from '@nx/devkit';
@@ -14,7 +13,7 @@ import { applicationGenerator as nestApplication } from '@nx/nest';
 import { libraryGenerator as jsLibrary } from '@nx/js';
 
 // One supported stack: React/Vite web, NestJS API, product-owned PostgreSQL
-// and the shared Better Auth identity service.
+// and, for products with accounts, the shared Better Auth identity service.
 export interface ProductOptions {
   name: string;
   webPort: number;
@@ -38,8 +37,6 @@ export default async function product(tree: Tree, options: ProductOptions) {
     [...projects.keys()].some((p) => p === name || p.startsWith(name + '-'))
   )
     throw Error('Product destination already exists');
-  if (!tree.exists('docs/capabilities.md'))
-    throw Error('Expected Application Foundation capability index is missing');
   // Inspect known native Vite configs and explicit generated environment examples for port collisions.
   for (const project of projects.values()) {
     for (const file of ['vite.config.mts', 'vite.config.ts', '.env.example']) {
@@ -56,6 +53,22 @@ export default async function product(tree: Tree, options: ProductOptions) {
         );
     }
   }
+  // Creating a product writes only inside its own directories, so each product can
+  // carry its own history and the workspace's tracked files stay unchanged. The
+  // native generators below add per-project entries to these shared files; the
+  // Tree keeps no prior content, so snapshot them and restore them afterwards.
+  // Fixed import-name patterns in tsconfig.base.json resolve every product.
+  const shared = new Map(
+    [
+      'tsconfig.base.json',
+      '.vscode/launch.json',
+      'nx.json',
+      'package.json',
+      'eslint.config.mjs',
+      '.gitignore',
+    ].map((file) => [file, tree.read(file)]),
+  );
+  const pending = new Map(tree.listChanges().map((c) => [c.path, c.content]));
   await reactApplication(tree, {
     directory: `apps/${name}-web`,
     name: `${name}-web`,
@@ -88,7 +101,7 @@ export default async function product(tree: Tree, options: ProductOptions) {
   await reactLibrary(tree, {
     directory: `libs/${name}/frontend/feature`,
     name: `${name}-feature`,
-    importPath: `@application-foundation/${name}-feature`,
+    importPath: `@application-foundation/feature/${name}`,
     style: 'css',
     component: false,
     bundler: 'none',
@@ -108,7 +121,7 @@ export default async function product(tree: Tree, options: ProductOptions) {
     await jsLibrary(tree, {
       directory: `libs/${name}/${module === 'api' ? 'api' : `frontend/${module}`}`,
       name: `${name}-${module === 'api' ? 'feature-api' : module}`,
-      importPath: `@application-foundation/${name}-${module === 'api' ? 'feature-api' : module}`,
+      importPath: `@application-foundation/${module === 'api' ? 'feature-api' : module}/${name}`,
       bundler: 'none',
       unitTestRunner: 'none',
       linter: 'eslint',
@@ -117,6 +130,17 @@ export default async function product(tree: Tree, options: ProductOptions) {
       skipPackageJson: true,
       tags: `scope:${name},platform:${platform},type:${module}`,
     });
+  }
+  for (const change of tree.listChanges()) {
+    if (roots.some((root) => change.path.startsWith(root + '/'))) continue;
+    const earlier = pending.get(change.path);
+    if (earlier && change.content && earlier.equals(change.content)) continue;
+    if (shared.has(change.path)) {
+      const content = shared.get(change.path);
+      if (content) tree.write(change.path, content);
+      else tree.delete(change.path);
+    } else if (change.type === 'CREATE' && !pending.has(change.path)) tree.delete(change.path);
+    else throw Error(`Generation changed a shared file: ${change.path}`);
   }
   for (const file of tree.children(`apps/${name}-web/src/app`))
     tree.delete(`apps/${name}-web/src/app/${file}`);
@@ -208,6 +232,13 @@ export default async function product(tree: Tree, options: ProductOptions) {
           env,
         },
       };
+      // Creates the local role and database when missing; tools/apps.ts start
+      // performs it, and callers that start the built API themselves run it.
+      project.targets['db-provision'] = {
+        executor: 'nx:run-commands',
+        cache: false,
+        options: { command: 'tsx --tsconfig tsconfig.base.json tools/provision.ts', env },
+      };
     }
     if (kind === 'web') {
       project.implicitDependencies = [
@@ -226,15 +257,5 @@ export default async function product(tree: Tree, options: ProductOptions) {
     }
     updateProjectConfiguration(tree, key, project);
   }
-  tree.write(
-    'docs/capabilities.md',
-    tree.read('docs/capabilities.md')!.toString() +
-      `\n- [${title} scaffold](../apps/${name}-web/AGENTS.md): generated foundation; product workflow remains to be defined.\n`,
-  );
-  updateJson(tree, 'package.json', (pkg) => {
-    if (!pkg.workspaces.includes(`libs/${name}/*`))
-      pkg.workspaces.push(`libs/${name}/*`);
-    return pkg;
-  });
   // No install callback: this generator reuses the workspace's installed versions.
 }

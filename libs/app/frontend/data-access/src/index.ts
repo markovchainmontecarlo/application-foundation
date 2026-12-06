@@ -1,5 +1,5 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { api, type components } from '@application-foundation/app-api-client';
+import { api, type components } from '@application-foundation/api-client/app';
 
 /** UI-owned profile model; the generated DTO appears only as mapper input. */
 export interface Profile {

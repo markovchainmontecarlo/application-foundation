@@ -91,7 +91,7 @@ export const CATEGORIES = {
   generatedTransport: {
     label: 'generated API transport',
     test: (source) =>
-      /^@application-foundation\/[\w-]+-api-client(\/|$)/.test(source) ||
+      /^@application-foundation\/api-client\/[\w-]+(\/|$)/.test(source) ||
       /(^|\/)generated(\/|$)/.test(source) ||
       /(^|\/)schema\.d(\.ts)?$/.test(source) ||
       /(^|\/)openapi\.json$/.test(source),

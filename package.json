@@ -3,7 +3,12 @@
   "version": "1.0.0",
   "description": "Architecture-opinionated white-label application foundation in an Nx monorepo.",
   "scripts": {
-    "dev": "NX_SKIP_NATIVE_FILE_CACHE=true DOTENV_CONFIG_PATH=apps/app-api/.env.example nx run-many -t serve -p app-web app-api --parallel=2",
+    "dev": "tsx --tsconfig tsconfig.base.json tools/apps.ts start app",
+    "app:prepare": "tsx --tsconfig tsconfig.base.json tools/apps.ts prepare",
+    "app:create": "tsx --tsconfig tsconfig.base.json tools/apps.ts create",
+    "app:start": "tsx --tsconfig tsconfig.base.json tools/apps.ts start",
+    "app:stop": "tsx --tsconfig tsconfig.base.json tools/apps.ts stop",
+    "app:save": "tsx --tsconfig tsconfig.base.json tools/apps.ts save",
     "build": "NX_SKIP_NATIVE_FILE_CACHE=true nx run-many -t build",
     "lint": "NX_SKIP_NATIVE_FILE_CACHE=true nx run-many -t lint lint-graph && stylelint '{apps,libs}/**/*.css'",
     "typecheck": "NX_SKIP_NATIVE_FILE_CACHE=true nx run-many -t typecheck && tsc --noEmit -p tsconfig.tools.json",
@@ -11,6 +16,7 @@
     "api:generate": "NX_SKIP_NATIVE_FILE_CACHE=true nx run-many -t api-generate",
     "db:generate": "NX_SKIP_NATIVE_FILE_CACHE=true nx run app-api:db-generate",
     "db:migrate": "NX_SKIP_NATIVE_FILE_CACHE=true nx run app-api:db-migrate",
+    "db:provision": "NX_SKIP_NATIVE_FILE_CACHE=true nx run app-api:db-provision",
     "verify": "npm run api:generate && npm run lint && npm run typecheck && npm test && npm run test:architecture && npm run build",
     "test:e2e": "playwright test",
     "format": "prettier --write .",
@@ -116,11 +122,11 @@
   },
   "private": true,
   "workspaces": [
-    "apps/*",
+    "apps/app-api",
+    "apps/identity-api",
     "libs/shared/*",
     "tools/scaffolding",
-    "tools/eslint-plugin-architecture",
-    "libs/app/*"
+    "tools/eslint-plugin-architecture"
   ],
   "engines": {
     "node": ">=22.22.0 <23",

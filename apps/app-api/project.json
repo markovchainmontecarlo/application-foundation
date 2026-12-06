@@ -96,6 +96,16 @@
           "DOTENV_CONFIG_PATH": "apps/app-api/.env.example"
         }
       }
+    },
+    "db-provision": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "tsx --tsconfig tsconfig.base.json tools/provision.ts",
+        "env": {
+          "DOTENV_CONFIG_PATH": "apps/app-api/.env.example"
+        }
+      }
     }
   }
 }

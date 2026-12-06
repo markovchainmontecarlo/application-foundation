@@ -14,8 +14,8 @@ import { chromium } from '@playwright/test';
  * - FOUNDATION_JOURNEY_SMTP_URL and FOUNDATION_JOURNEY_MAILPIT_URL: a local Mailpit;
  * - psql on PATH and the Playwright Chromium browser.
  *
- * It follows the generated instructions: creates the product role/database with the
- * documented statements, reports the empty migration state, generates transport and
+ * It follows the generated setup: creates the product role/database with the generated
+ * db-provision target, reports the empty migration state, generates transport and
  * runs lint/typecheck/build/prune, then adds a disposable evidence table, generates and
  * applies its migration twice, and adds a disposable `/account` screen that mounts
  * `AccountGate` and the generated profile query. In the browser it confirms the anonymous
@@ -23,7 +23,8 @@ import { chromium } from '@playwright/test';
  * change reaches the account form's submit `Button` and that a form-scoped
  * `--control-height` change reaches that `Button` and the password `Input`, then drives
  * registration, verification, grant, the database-backed profile and sign-out. Shared identity runs on
- * its own database and port with the generated origin trusted as documented. Every role,
+ * its own database and port with the documented local configuration, which trusts every
+ * loopback web origin. Every role,
  * database and process it creates is removed afterwards.
  */
 export async function connectedJourney({
@@ -102,18 +103,14 @@ export async function connectedJourney({
       '--interactive=false',
     ]);
 
-    // 1. Product database from the generated instructions, on the selected server.
-    const instructions = readFileSync(join(directory, `apps/${name}-web/AGENTS.md`), 'utf8');
-    const statements = [...instructions.matchAll(/-c "([^"]+)"/g)].map((match) => match[1]);
-    if (statements.length !== 2 || !statements[0].startsWith('CREATE ROLE') || !statements[1].startsWith('CREATE DATABASE'))
-      throw Error('Generated instructions do not contain the role/database statements');
-    provisioned.push('role', 'database');
-    psql(admin.href, ...statements);
+    // 1. Product database through the generated db-provision target, on the selected server.
     const example = readFileSync(join(directory, `apps/${name}-api/.env.example`), 'utf8');
     const productUrl = new URL(/^DATABASE_URL=(.+)$/m.exec(example)![1]);
     productUrl.hostname = admin.hostname;
     productUrl.port = admin.port;
     const productEnv = { DATABASE_URL: productUrl.href, IDENTITY_URL: identity };
+    provisioned.push('role', 'database');
+    nx(['run', `${name}-api:db-provision`], { ...productEnv, POSTGRES_ADMIN_URL: admin.href });
     if (!nx(['run', `${name}-api:db-migrate`], productEnv).includes('No migrations yet'))
       throw Error('db-migrate did not report the empty migration state');
 
@@ -160,7 +157,7 @@ export async function connectedJourney({
     const feature = `libs/${name}/frontend/feature/src`;
     writeFileSync(
       join(directory, `${feature}/journey-account.tsx`),
-      `import { AccountGate } from '@application-foundation/shared-account';\nimport { Button } from '@application-foundation/shared-ui';\nimport { useProfile } from '@application-foundation/${name}-data-access';\n// Qualification evidence only.\nfunction Profile({ signOut }: { signOut: () => Promise<void> }) {\n  const query = useProfile();\n  return (\n    <main>\n      {query.isPending ? <p role="status">Loading profile…</p> : query.error ? <p role="alert">{query.error.message}</p> : <p>Welcome, {query.data?.displayName}.</p>}\n      <Button onClick={() => void signOut()}>Sign out</Button>\n    </main>\n  );\n}\nexport function JourneyAccount() {\n  return <AccountGate>{(account) => <Profile signOut={account.signOut} />}</AccountGate>;\n}\n`,
+      `import { AccountGate } from '@application-foundation/shared-account';\nimport { Button } from '@application-foundation/shared-ui';\nimport { useProfile } from '@application-foundation/data-access/${name}';\n// Qualification evidence only.\nfunction Profile({ signOut }: { signOut: () => Promise<void> }) {\n  const query = useProfile();\n  return (\n    <main>\n      {query.isPending ? <p role="status">Loading profile…</p> : query.error ? <p role="alert">{query.error.message}</p> : <p>Welcome, {query.data?.displayName}.</p>}\n      <Button onClick={() => void signOut()}>Sign out</Button>\n    </main>\n  );\n}\nexport function JourneyAccount() {\n  return <AccountGate>{(account) => <Profile signOut={account.signOut} />}</AccountGate>;\n}\n`,
     );
     edit(`${feature}/product-feature.tsx`, 'export function ProductFeature() {', 'function Landing() {');
     writeFileSync(
@@ -180,7 +177,8 @@ export async function connectedJourney({
     nx(['run-many', '-t', 'build,typecheck,lint', `--projects=tag:scope:${name}`]);
     nx(['run', 'identity-api:build']);
 
-    // 4. Identity on its own database with the generated origin trusted, as documented.
+    // 4. Identity on its own database with the documented local configuration, which
+    //    trusts every web origin on 127.0.0.1.
     provisioned.push('identity');
     psql(admin.href, `CREATE DATABASE ${identityDatabase}`);
     const identityUrl = new URL(productUrl.href);
@@ -195,7 +193,6 @@ export async function connectedJourney({
       PORT: String(identityPort),
       BETTER_AUTH_URL: identity,
       WEB_ORIGIN: web,
-      TRUSTED_ORIGINS: web,
       SMTP_URL: smtp,
     });
     start('api', [`dist/apps/${name}-api/main.js`], { ...productEnv, DOTENV_CONFIG_PATH: `apps/${name}-api/.env.example` });

@@ -214,7 +214,7 @@ constructor(@Inject('COMPOSITION_PROBE') private readonly value: string) {}
       'libs/smoke-product/api/src/seeded-cycle-a.ts': "import { b } from './seeded-cycle-b';\nexport const a = () => b;\n",
       'libs/smoke-product/api/src/seeded-cycle-b.ts': "import { a } from './seeded-cycle-a';\nexport const b = () => a;\n",
       'libs/smoke-product/frontend/data-access/src/seeded.ts':
-        "import type { components } from '@application-foundation/smoke-product-api-client';\nexport type Leak = components['schemas']['ProfileDto'];\n",
+        "import type { components } from '@application-foundation/api-client/smoke-product';\nexport type Leak = components['schemas']['ProfileDto'];\n",
       'libs/smoke-product/api/src/transport/seeded.ts': "import { Pool } from 'pg';\nexport const leak = Pool;\n",
     };
     for (const [file, code] of Object.entries(seeds)) writeFileSync(join(directory, file), code);

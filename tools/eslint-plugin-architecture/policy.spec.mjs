@@ -125,7 +125,7 @@ describe('architecture flat config', () => {
     ['demo-domain', 'libs/demo/api', ['scope:demo', 'platform:neutral', 'type:domain']],
     ['demo-untagged', 'libs/demo/frontend/api-client', ['platform:frontend']],
   ]);
-  const view = "import { client } from '@application-foundation/demo-api-client';\nexport const View = () => <p>{String(client)}</p>;\n";
+  const view = "import { client } from '@application-foundation/api-client/demo';\nexport const View = () => <p>{String(client)}</p>;\n";
 
   it('applies the presentation rule to tagged project files when linted from the project directory', async () => {
     const messages = await lintAs(realRoots, 'libs/demo/frontend/feature', 'libs/demo/frontend/feature/src/view.tsx', view);

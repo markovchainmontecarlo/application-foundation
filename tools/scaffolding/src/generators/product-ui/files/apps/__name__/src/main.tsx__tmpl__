@@ -1,6 +1,6 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {BrowserRouter,Routes,Route} from 'react-router-dom';
-import {Marketing,Login,Dashboard,NotFound} from '@application-foundation/<%= name %>-feature';
+import {Marketing,Login,Dashboard,NotFound} from '@application-foundation/feature/<%= name %>';
 import './styles.css';
 createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><Routes><Route path="/" element={<Marketing/>}/><Route path="/login" element={<Login/>}/><Route path="/dashboard" element={<Dashboard/>}/><Route path="*" element={<NotFound/>}/></Routes></BrowserRouter></StrictMode>);

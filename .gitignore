@@ -17,6 +17,8 @@ vitest.config.*.timestamp*
 artifacts/
 
 .DS_Store
+# Created applications' own Git repositories, markers and logs (tools/apps.ts)
+.apps/
 
 # OpenSpec changes are temporary local working plans
 openspec/changes/
