@@ -136,8 +136,15 @@ async function supervise(id: string) {
     [...nx, 'run', `${id}-api:build`, '--watch'],
     ['node_modules/vite/bin/vite.js', '--config', `apps/${id}-web/vite.config.mts`, '--strictPort'],
   ].map((args) =>
-    // Each child leads its own process group so stopping reaches its descendants.
-    spawn(process.execPath, args, { cwd: root, env, stdio: 'inherit', detached: true }),
+    // Each child leads its own process group so stopping reaches its descendants. None
+    // takes the terminal (Vite's shortcuts and Nx's pseudo-terminal put it into raw
+    // mode), so Ctrl-C still reaches this supervisor.
+    spawn(process.execPath, args, {
+      cwd: root,
+      env: { ...env, NX_NATIVE_COMMAND_RUNNER: 'false' },
+      stdio: ['ignore', 'inherit', 'inherit'],
+      detached: true,
+    }),
   );
   // The servers' own groups, so stop reaches them even when this supervisor is gone.
   mkdirSync(state, { recursive: true });
