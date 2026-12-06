@@ -2,17 +2,27 @@ import { z } from 'zod';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import type { Request, Response } from 'express';
+// IDENTITY_URL and PRODUCT_ID come as a pair: a product with accounts supplies
+// both; a product without accounts supplies neither and runs without the shared
+// identity service.
 export function readProductEnvironment(env: NodeJS.ProcessEnv = process.env) {
   return z
     .object({
       DATABASE_URL: z.url(),
-      IDENTITY_URL: z.url(),
-      PRODUCT_ID: z.string().regex(/^[a-z][a-z0-9-]*$/),
+      IDENTITY_URL: z.url().optional(),
+      PRODUCT_ID: z
+        .string()
+        .regex(/^[a-z][a-z0-9-]*$/)
+        .optional(),
       WEB_ORIGIN: z.url(),
       PORT: z.coerce.number().int().min(1).max(65535),
       SMTP_URL: z.url().optional(),
       MAIL_FROM: z.string().optional(),
     })
+    .refine(
+      (v) => (v.IDENTITY_URL === undefined) === (v.PRODUCT_ID === undefined),
+      'Supply both IDENTITY_URL and PRODUCT_ID or neither',
+    )
     .parse(env);
 }
 const sessionSchema = z.object({
@@ -26,6 +36,8 @@ const sessionSchema = z.object({
 export type VerifiedProductIdentity = z.infer<typeof sessionSchema>;
 // Upstream 401 (no verified session) and 403 (no product grant) stay distinct.
 // Unavailable or malformed identity responses throw so callers fail closed.
+// Without identity configuration every caller is unauthenticated and no request
+// is made.
 export type ProductAccessResult =
   | { status: 'granted'; identity: VerifiedProductIdentity }
   | { status: 'unauthenticated' }
@@ -39,6 +51,7 @@ export function createIdentityConsumer(
   }: {
     headers: Headers;
   }): Promise<ProductAccessResult> {
+    if (!env.IDENTITY_URL || !env.PRODUCT_ID) return { status: 'unauthenticated' };
     const response = await fetch(
       new URL(
         `/access/${encodeURIComponent(env.PRODUCT_ID)}`,
@@ -74,12 +87,20 @@ export function createIdentityConsumer(
 }
 // Same-origin transport relay preserves the provider's native protocol and cookies.
 // Destination is server configuration, never user input; no account/session state is stored here.
+// Without identity configuration the account routes answer 404.
 export function identityHandler(
   env: ReturnType<typeof readProductEnvironment>,
 ) {
   return (req: Request, res: Response) => {
     if (!req.originalUrl.startsWith('/api/auth/')) {
       res.sendStatus(404);
+      return;
+    }
+    const identityUrl = env.IDENTITY_URL;
+    if (!identityUrl) {
+      res
+        .status(404)
+        .json({ message: 'Accounts are not configured for this application.' });
       return;
     }
     if (
@@ -90,7 +111,7 @@ export function identityHandler(
       res.sendStatus(403);
       return;
     }
-    const target = new URL(req.originalUrl, env.IDENTITY_URL);
+    const target = new URL(req.originalUrl, identityUrl);
     const headers: Record<string, string | string[] | undefined> = {
       ...req.headers,
       host: target.host,

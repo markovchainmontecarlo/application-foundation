@@ -27,7 +27,7 @@ describe('product identity boundary', () => {
       client.api.getSession({ headers: new Headers() }),
     ).rejects.toThrow();
   });
-  it('requires explicit product identity configuration without account-store credentials', () => {
+  it('accepts product identity configuration as a pair without account-store credentials', () => {
     expect(readProductEnvironment({ ...env, PORT: '4401' })).toEqual(env);
     expect(() =>
       readProductEnvironment({ ...env, PORT: '4401', PRODUCT_ID: '' }),
