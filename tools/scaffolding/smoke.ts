@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname, delimiter } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { connectedJourney } from './journey';
+import { connectedLifecycle } from './lifecycle';
 const root = process.cwd(),
   directory = mkdtempSync(join(tmpdir(), 'scaffolding-generator-'));
 const env: NodeJS.ProcessEnv = { ...process.env, NX_DAEMON: 'false', NX_SKIP_NX_CACHE: 'true' };
@@ -125,6 +126,8 @@ try {
     console.log('Disposable UI scaffold verified.');
   } else if (process.argv.includes('--journey')) {
     await connectedJourney({ directory, env, nxCli });
+  } else if (process.argv.includes('--lifecycle')) {
+    await connectedLifecycle({ directory, env });
   } else {
     run([
       'generate',

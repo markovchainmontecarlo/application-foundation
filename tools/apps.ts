@@ -17,7 +17,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { parse } from 'dotenv';
 import { Client } from 'pg';
-import { provision } from './provision';
+import { deprovision, provision } from './provision';
 
 // Owns an application's local life in the monorepo: prepare, create, start, stop
 // and save. Creation is fast because the slow work (generation, database, API
@@ -27,10 +27,14 @@ import { provision } from './provision';
 //   .apps/<id>.git        the application's own Git directory
 //   .apps/<id>.preparing  an application being prepared
 //   .apps/<id>.spare      a prepared application nobody has claimed
-//   .apps/<id>.pid/.log   the supervisor of a running application and its output
+//   .apps/<id>.pid        the process groups of a running application's servers
+//   .apps/<id>.log        the output of an application started in the background
 //   .apps/prepare.lock/   held while a preparation runs (holds the holder's pid)
 //   .apps/prepare.log     background preparation output
 // There is no registry, gateway or supervising service.
+//
+// Only create writes to standard output, and only its JSON result; progress and
+// the output of the commands it runs go to standard error.
 //
 // Usage: apps.ts prepare | create [title] | start <id> | stop <id> | save <id> [message]
 
@@ -46,7 +50,7 @@ const marker = (id: string, kind: string) => join(state, `${id}.${kind}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function run(command: string[], env: NodeJS.ProcessEnv = process.env) {
-  const result = spawnSync(process.execPath, command, { cwd: root, env, stdio: 'inherit' });
+  const result = spawnSync(process.execPath, command, { cwd: root, env, stdio: ['inherit', 2, 2] });
   if (result.status !== 0) throw Error(`Failed: ${command.join(' ')}`);
 }
 
@@ -127,8 +131,6 @@ async function supervise(id: string) {
   await provision(values.DATABASE_URL);
   if (!existsSync(join(root, `dist/apps/${id}-api/main.js`)))
     run([...nx, 'run', `${id}-api:build`], env);
-  mkdirSync(state, { recursive: true });
-  writeFileSync(marker(id, 'pid'), String(process.pid));
   const children: ChildProcess[] = [
     ['--watch', `dist/apps/${id}-api/main.js`],
     [...nx, 'run', `${id}-api:build`, '--watch'],
@@ -137,25 +139,19 @@ async function supervise(id: string) {
     // Each child leads its own process group so stopping reaches its descendants.
     spawn(process.execPath, args, { cwd: root, env, stdio: 'inherit', detached: true }),
   );
-  let stopping = false;
-  const stop = () => {
-    if (stopping) return;
-    stopping = true;
-    for (const child of children)
-      if (child.exitCode === null && child.pid)
-        try {
-          process.kill(-child.pid, 'SIGTERM');
-        } catch {
-          // Already gone.
-        }
-    rmSync(marker(id, 'pid'), { force: true });
+  // The servers' own groups, so stop reaches them even when this supervisor is gone.
+  mkdirSync(state, { recursive: true });
+  writeFileSync(marker(id, 'pid'), children.map((child) => child.pid).join('\n'));
+  // When one server exits, stop the others and leave.
+  const exit = () => {
+    if (existsSync(marker(id, 'pid'))) stop(id);
     process.exitCode = 0;
     setTimeout(() => process.exit(), 3000).unref();
   };
-  for (const child of children) child.on('exit', stop);
-  process.once('SIGINT', stop);
-  process.once('SIGTERM', stop);
-  console.log(`${id}: web ${appEnv(id).web}, API ${appEnv(id).api}`);
+  for (const child of children) child.once('exit', exit);
+  process.once('SIGINT', exit);
+  process.once('SIGTERM', exit);
+  console.error(`${id}: web ${appEnv(id).web}, API ${appEnv(id).api}`);
 }
 
 async function start(id: string, background: boolean) {
@@ -163,7 +159,7 @@ async function start(id: string, background: boolean) {
     throw Error(`No application ${id} in this monorepo`);
   if (await answers(id)) {
     const { web, api } = appEnv(id);
-    console.log(`${id} is running: web ${web}, API ${api}`);
+    console.error(`${id} is running: web ${web}, API ${api}`);
     return false;
   }
   if (background) await startInBackground(id);
@@ -171,29 +167,40 @@ async function start(id: string, background: boolean) {
   return true;
 }
 
+// Signals each recorded server's process group whose command still names the
+// application, so a recycled pid is never signalled.
 function stop(id: string) {
   const file = marker(id, 'pid');
-  const pid = existsSync(file) ? Number(readFileSync(file, 'utf8')) : NaN;
-  const command = Number.isInteger(pid)
-    ? spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout
-    : '';
-  if (command.includes(`tools/apps.ts start ${id}`)) {
-    process.kill(pid, 'SIGTERM');
-    console.log(`Stopping ${id}.`);
-    return;
-  }
+  const pids = existsSync(file) ? readFileSync(file, 'utf8').split('\n').map(Number) : [];
   rmSync(file, { force: true });
-  console.log(`${id} was not running under this tool.`);
+  let stopped = false;
+  for (const pid of pids.filter(Number.isInteger)) {
+    const command = spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout;
+    if (!command.includes(`${id}-`)) continue;
+    try {
+      process.kill(-pid, 'SIGTERM');
+      stopped = true;
+    } catch {
+      // Already gone.
+    }
+  }
+  console.error(stopped ? `Stopping ${id}.` : `${id} was not running under this tool.`);
 }
 
 // The foundation's Git ignores created applications through a repository-local
 // core.excludesFile; .git/info/exclude would hide them from Nx as well. The file
 // starts as a copy of the excludes file Git applied before, so the user's own
 // patterns keep applying.
-function hideFromFoundation(id: string) {
+function excludesFile() {
   const inside = spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: root, encoding: 'utf8' });
-  if (inside.status !== 0) return;
-  const file = resolve(root, inside.stdout.trim(), 'info/apps-exclude');
+  return inside.status === 0 ? resolve(root, inside.stdout.trim(), 'info/apps-exclude') : undefined;
+}
+
+const excludeLines = (id: string) => paths(id).map((p) => `/${p}/`);
+
+function hideFromFoundation(id: string) {
+  const file = excludesFile();
+  if (!file) return;
   if (git(['config', '--local', '--default', '', '--get', 'core.excludesFile']) !== file) {
     const configured = git(['config', '--default', '', '--get', 'core.excludesFile']);
     const xdg = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'git/ignore');
@@ -204,7 +211,7 @@ function hideFromFoundation(id: string) {
     appendFileSync(file, '\n# Applications created with tools/apps.ts\n');
     git(['config', '--local', 'core.excludesFile', file]);
   }
-  appendFileSync(file, paths(id).map((p) => `/${p}/\n`).join(''));
+  appendFileSync(file, excludeLines(id).map((line) => `${line}\n`).join(''));
 }
 
 function foundationRevision() {
@@ -260,8 +267,8 @@ function save(id: string, message: string) {
     git(['--git-dir', dir, 'commit', '--no-gpg-sign', '-q', '-m', message]);
   if (git(['--git-dir', dir, 'remote']).split('\n').includes('origin')) {
     git(['--git-dir', dir, 'push', '-q', 'origin', 'HEAD']);
-    console.log(`Saved ${id} and pushed to origin.`);
-  } else console.log(`Saved ${id}.`);
+    console.error(`Saved ${id} and pushed to origin.`);
+  } else console.error(`Saved ${id}.`);
 }
 
 function idsWith(kind: string) {
@@ -271,8 +278,21 @@ function idsWith(kind: string) {
     .map((f) => f.slice(0, -kind.length - 1));
 }
 
-function discard(id: string) {
+// Removes everything a preparation made: servers, role and database, files, its own
+// repository and its lines in the foundation's excludes file. The role and database
+// go first, so an unreachable server leaves the marker for the next preparation.
+async function discard(id: string) {
   stop(id);
+  const example = join(root, `apps/${id}-api/.env.example`);
+  if (existsSync(example)) await deprovision(appEnv(id).values.DATABASE_URL);
+  const excludes = excludesFile();
+  if (excludes && existsSync(excludes)) {
+    const lines = new Set(excludeLines(id));
+    writeFileSync(
+      excludes,
+      readFileSync(excludes, 'utf8').split('\n').filter((line) => !lines.has(line)).join('\n'),
+    );
+  }
   for (const p of paths(id)) rmSync(join(root, p), { recursive: true, force: true });
   rmSync(join(root, `dist/apps/${id}-api`), { recursive: true, force: true });
   rmSync(gitDir(id), { recursive: true, force: true });
@@ -340,7 +360,7 @@ function newId() {
 async function prepare() {
   const release = await lock();
   try {
-    for (const id of idsWith('preparing')) discard(id);
+    for (const id of idsWith('preparing')) await discard(id);
     if (idsWith('spare').length) return;
     const admin = new Client({ connectionString: process.env.POSTGRES_ADMIN_URL ?? localAdminUrl });
     try {
@@ -365,7 +385,7 @@ async function prepare() {
     createRepository(id, recordFoundation(id));
     await startInBackground(id);
     renameSync(marker(id, 'preparing'), marker(id, 'spare'));
-    console.log(`Prepared ${id}.`);
+    console.error(`Prepared ${id}.`);
   } finally {
     release();
   }

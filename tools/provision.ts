@@ -10,17 +10,7 @@ export async function provision(
   databaseUrl: string,
   adminUrl = process.env.POSTGRES_ADMIN_URL,
 ): Promise<string[]> {
-  const url = new URL(databaseUrl);
-  const role = decodeURIComponent(url.username);
-  const password = decodeURIComponent(url.password);
-  const database = decodeURIComponent(url.pathname.slice(1));
-  if (!role || !password || !database)
-    throw Error('DATABASE_URL must name a role, a password and a database');
-  const client = new Client({
-    connectionString:
-      adminUrl ??
-      `postgresql://foundation:local-development-only@${url.host}/postgres`,
-  });
+  const { role, password, database, client } = target(databaseUrl, adminUrl);
   const created: string[] = [];
   await client.connect();
   try {
@@ -41,6 +31,37 @@ export async function provision(
   } finally {
     await client.end();
   }
+}
+
+// Removes the role and database a DATABASE_URL names, disconnecting their sessions;
+// missing objects are not an error.
+export async function deprovision(
+  databaseUrl: string,
+  adminUrl = process.env.POSTGRES_ADMIN_URL,
+): Promise<void> {
+  const { role, database, client } = target(databaseUrl, adminUrl);
+  await client.connect();
+  try {
+    await client.query(`DROP DATABASE IF EXISTS ${client.escapeIdentifier(database)} WITH (FORCE)`);
+    await client.query(`DROP ROLE IF EXISTS ${client.escapeIdentifier(role)}`);
+  } finally {
+    await client.end();
+  }
+}
+
+function target(databaseUrl: string, adminUrl: string | undefined) {
+  const url = new URL(databaseUrl);
+  const role = decodeURIComponent(url.username);
+  const password = decodeURIComponent(url.password);
+  const database = decodeURIComponent(url.pathname.slice(1));
+  if (!role || !password || !database)
+    throw Error('DATABASE_URL must name a role, a password and a database');
+  const client = new Client({
+    connectionString:
+      adminUrl ??
+      `postgresql://foundation:local-development-only@${url.host}/postgres`,
+  });
+  return { role, password, database, client };
 }
 
 // Run as a command (tools/provision.ts) with DATABASE_URL from DOTENV_CONFIG_PATH.

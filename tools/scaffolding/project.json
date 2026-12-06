@@ -15,7 +15,7 @@
       "cache": false
     },
     "lint": {
-      "command": "eslint tools/scaffolding/src tools/scaffolding/smoke.ts tools/scaffolding/journey.ts"
+      "command": "eslint tools/scaffolding/src tools/scaffolding/smoke.ts tools/scaffolding/journey.ts tools/scaffolding/lifecycle.ts"
     },
     "smoke-ui": {
       "command": "tsx --tsconfig tsconfig.base.json tools/scaffolding/smoke.ts --ui",
@@ -23,6 +23,10 @@
     },
     "smoke-journey": {
       "command": "tsx --tsconfig tsconfig.base.json tools/scaffolding/smoke.ts --journey",
+      "cache": false
+    },
+    "smoke-lifecycle": {
+      "command": "tsx --tsconfig tsconfig.base.json tools/scaffolding/smoke.ts --lifecycle",
       "cache": false
     }
   }

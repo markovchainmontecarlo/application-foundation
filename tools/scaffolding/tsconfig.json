@@ -5,5 +5,5 @@
     "esModuleInterop": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src/**/*.ts", "smoke.ts", "journey.ts"]
+  "include": ["src/**/*.ts", "smoke.ts", "journey.ts", "lifecycle.ts"]
 }

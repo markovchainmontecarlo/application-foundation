@@ -67,18 +67,6 @@ export async function connectedJourney({
     process.stdout.write(output);
     return output;
   };
-  /** Runs a documented root script with arguments, as `npm run <name> -- …` would. */
-  const rootScript = (script: string, args: string[], extra: NodeJS.ProcessEnv) => {
-    const text = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')).scripts[script];
-    const result = spawnSync('/bin/sh', ['-c', `${text} "$@"`, script, ...args], {
-      cwd: directory,
-      env: { ...env, ...extra, PATH: [join(directory, 'node_modules/.bin'), env.PATH].join(delimiter) },
-      encoding: 'utf8',
-      timeout: 300000,
-    });
-    if (result.status !== 0) throw Error(`${script} failed:\n${result.stdout}${result.stderr}`);
-    return result.stdout;
-  };
   const edit = (file: string, from: string, to: string) => {
     const path = join(directory, file);
     const text = readFileSync(path, 'utf8');
@@ -186,7 +174,7 @@ export async function connectedJourney({
     identityUrl.password = admin.password;
     identityUrl.pathname = `/${identityDatabase}`;
     const identityEnv = { DATABASE_URL: identityUrl.href };
-    rootScript('identity:migrate', [], identityEnv);
+    rootScript(directory, env, 'identity:migrate', [], identityEnv);
     start('identity', ['dist/apps/identity-api/main.js'], {
       ...identityEnv,
       DOTENV_CONFIG_PATH: 'apps/identity-api/.env.example',
@@ -253,7 +241,7 @@ export async function connectedJourney({
       await page.getByRole('button', { name: 'Register', exact: true }).click();
       await page.getByText('Check your email to verify your account.').waitFor();
       const verification = await verificationLink(mailpit, email);
-      rootScript('identity:access', ['grant', email, name], identityEnv);
+      rootScript(directory, env, 'identity:access', ['grant', email, name], identityEnv);
       await page.goto(verification);
       await page.goto(`${web}/account`);
       await page.getByText('Welcome, Journey User.').waitFor({ timeout: 30000 });
@@ -284,6 +272,25 @@ export async function connectedJourney({
     if (provisioned.includes('identity')) psql(admin.href, `DROP DATABASE IF EXISTS ${identityDatabase} WITH (FORCE)`);
     if (provisioned.includes('database')) psql(admin.href, `DROP DATABASE IF EXISTS ${database} WITH (FORCE)`, `DROP ROLE IF EXISTS ${database}`);
   }
+}
+
+/** Runs a documented root script with arguments, as `npm run --silent <name> -- …` would; returns its stdout. */
+export function rootScript(
+  directory: string,
+  env: NodeJS.ProcessEnv,
+  script: string,
+  args: string[] = [],
+  extra: NodeJS.ProcessEnv = {},
+) {
+  const text = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')).scripts[script];
+  const result = spawnSync('/bin/sh', ['-c', `${text} "$@"`, script, ...args], {
+    cwd: directory,
+    env: { ...env, ...extra, PATH: [join(directory, 'node_modules/.bin'), env.PATH].join(delimiter) },
+    encoding: 'utf8',
+    timeout: 300000,
+  });
+  if (result.status !== 0) throw Error(`${script} failed:\n${result.stdout}${result.stderr}`);
+  return result.stdout;
 }
 
 async function freePort(): Promise<number> {

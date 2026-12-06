@@ -93,6 +93,7 @@ Choose verification proportional to the affected guarantees, then include affect
 | Baseline source change | `npm run verify` |
 | Identity, product grants or the `app` API | `npm run test:e2e` with local services, migrations, the `app` database and built `identity-api`/`app-api` |
 | Shared account controls | `npx nx run scaffolding:smoke-journey` (drives `AccountGate` in a generated product; see [scaffolding routing](tools/scaffolding/AGENTS.md) for prerequisites) |
+| Application creation and lifecycle (`tools/apps.ts`, `tools/provision.ts`) or optional identity | `npx nx run scaffolding:smoke-lifecycle` (PostgreSQL on `127.0.0.1:5440`, Playwright Chromium; see [scaffolding routing](tools/scaffolding/AGENTS.md)) and the identity unit tests in `npm run verify` |
 | Discovery and indexing policy | `npm run seo` |
 | Architecture lint policy or project tags | `npm run test:architecture` and `npm run lint` |
 | Product generator | `npx nx run scaffolding:test`, `npx nx run scaffolding:typecheck`, and `npx nx run scaffolding:smoke` for generated output and opt-in `npx nx run scaffolding:smoke-journey` for database/identity/browser setup; [scaffolding routing](tools/scaffolding/AGENTS.md) covers the limits of these checks |
