@@ -30,11 +30,7 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run package:api && npm audit --prefix dist/apps/app-api --omit=dev --audit-level=high
       - run: npm run services:up && npm run identity:migrate
-      - run: >-
-          psql "postgresql://foundation:local-development-only@127.0.0.1:5440/postgres" -v ON_ERROR_STOP=1
-          -c "CREATE ROLE app LOGIN PASSWORD 'local-app-only'"
-          -c "CREATE DATABASE app OWNER app"
-          && npm run db:migrate
+      - run: npm run db:provision && npm run db:migrate
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - run: npx nx run scaffolding:smoke-journey

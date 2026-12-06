@@ -45,12 +45,17 @@ Registration alone SHALL NOT grant access to any product. Access to a product SH
 
 ### Requirement: Access outcomes are distinguishable
 
-The identity access check SHALL report a granted verified identity, an unauthenticated caller or a denied caller (verified but without a grant) as distinct outcomes, and SHALL fail closed by raising an error when the identity service is unavailable or returns a malformed identity.
+The identity access check SHALL report a granted verified identity, an unauthenticated caller or a denied caller (verified but without a grant) as distinct outcomes, and SHALL fail closed by raising an error when the identity service is unavailable or returns a malformed identity. A product with identity not configured SHALL report every caller as unauthenticated without contacting any service.
 
 #### Scenario: Identity service unavailable
 
 - **WHEN** a product checks access while the identity service is down
 - **THEN** the check raises an error and the product does not serve protected data
+
+#### Scenario: Identity not configured
+
+- **WHEN** a product configured without `IDENTITY_URL` and `PRODUCT_ID` checks access
+- **THEN** the caller is unauthenticated, no identity request is made and protected endpoints refuse the caller
 
 ### Requirement: Session-only product endpoints collapse denial into 401
 
@@ -63,12 +68,19 @@ A product endpoint that only asks for the current verified session SHALL respond
 
 ### Requirement: Products relay the native authentication protocol
 
-Each foundation product API SHALL relay `/api/auth/*` to the identity service on the same origin, preserving the provider's protocol and cookies, SHALL refuse non-GET/HEAD relay requests whose Origin differs from the product web origin, and SHALL store no account or session state itself.
+Each foundation product API configured for identity SHALL relay `/api/auth/*` to the identity service on the same origin, preserving the provider's protocol and cookies, SHALL refuse non-GET/HEAD relay requests whose Origin differs from the product web origin, and SHALL store no account or session state itself.
 
 #### Scenario: Cross-origin sign-out attempt
 
 - **WHEN** a POST to `/api/auth/sign-out` carries an untrusted Origin header
 - **THEN** the product API responds 403 without contacting the identity service
+
+A product API with identity not configured SHALL answer `/api/auth/*` with 404 and a message that accounts are not configured.
+
+#### Scenario: Account route without identity
+
+- **WHEN** a product configured without identity receives a request under `/api/auth/`
+- **THEN** it responds 404 without contacting any service
 
 ### Requirement: Record authorization stays with the product
 

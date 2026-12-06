@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Defines the single supported technology stack a generated product receives (React/Vite, NestJS, PostgreSQL with Drizzle conventions, and Better Auth through the shared identity service) and how those parts are composed.
+Defines the single supported technology stack a generated product receives (React/Vite, NestJS, PostgreSQL with Drizzle conventions, and, for products with accounts, Better Auth through the shared identity service) and how those parts are composed.
 
 ## Requirements
 
 ### Requirement: One supported stack
 
-Every generated product SHALL use a React/Vite web app, a NestJS API, a product-owned PostgreSQL database and the shared Better Auth identity service. The generator SHALL NOT offer alternative persistence or identity stacks.
+Every generated product SHALL use a React/Vite web app, a NestJS API and a product-owned PostgreSQL database, and SHALL use the shared Better Auth identity service for accounts. A product without accounts MAY run with identity not configured. The generator SHALL NOT offer alternative persistence or identity stacks.
 
 #### Scenario: Generating any product
 
@@ -17,11 +17,11 @@ Every generated product SHALL use a React/Vite web app, a NestJS API, a product-
 
 ### Requirement: Generated API composition
 
-A generated API SHALL validate its product configuration at startup, relay `/api/auth/*` to the identity service before JSON body parsing, allow credentialed CORS only from its web origin, serve routes under `/api` with runtime DTO validation and cookie-authenticated OpenAPI docs, and close its database pool on shutdown.
+A generated API SHALL validate its product configuration at startup, accepting `IDENTITY_URL` and `PRODUCT_ID` together or not at all, relay `/api/auth/*` to the identity service before JSON body parsing, allow credentialed CORS only from its web origin, serve routes under `/api` with runtime DTO validation and cookie-authenticated OpenAPI docs, and close its database pool on shutdown.
 
 #### Scenario: Missing configuration
 
-- **WHEN** a generated API starts without a valid `DATABASE_URL`, `IDENTITY_URL`, `PRODUCT_ID`, `WEB_ORIGIN` or `PORT`
+- **WHEN** a generated API starts without a valid `DATABASE_URL`, `WEB_ORIGIN` or `PORT`, with an invalid `IDENTITY_URL` or `PRODUCT_ID`, or with only one of `IDENTITY_URL` and `PRODUCT_ID`
 - **THEN** startup fails instead of serving requests
 
 ### Requirement: Generated profile endpoint

@@ -1,7 +1,6 @@
 name: application-foundation
 services:
-  # Local admin server; each application creates its own role and database on it
-  # with the statements in its generated web AGENTS.md.
+  # Local admin server; the tools create each application's own role and database on it.
   postgres:
     image: postgres:18-alpine
     environment:

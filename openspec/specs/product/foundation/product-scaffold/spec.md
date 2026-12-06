@@ -72,14 +72,14 @@ A generated product SHALL provide native targets to regenerate its API transport
 - **WHEN** a contributor runs `api-generate`, `build`, `typecheck` and `lint` for the generated apps, then the web `seo` target and the API `prune` target
 - **THEN** each target exists and completes against the generated source without live providers
 
-### Requirement: Generation registers the product without inventing behavior
+### Requirement: Generation writes only inside the product without inventing behavior
 
-The product generator SHALL append a scaffold entry to the capability index and register the product's library workspace path. The generated feature SHALL render the neutral Hello world page rather than simulating business behavior.
+The product generator SHALL write only inside the product's own directories (`apps/<name>-web`, `apps/<name>-api`, `libs/<name>`). Product import names SHALL follow the fixed workspace patterns `@application-foundation/<layer>/<name>`, so no shared file gains a per-product entry. The generated feature SHALL render the neutral Hello world page rather than simulating business behavior.
 
-#### Scenario: Capability index entry
+#### Scenario: Shared root files after generation
 
 - **WHEN** generation completes
-- **THEN** `docs/capabilities.md` lists the new scaffold as a generated foundation whose product workflow remains to be defined
+- **THEN** `tsconfig.base.json`, `package.json`, `nx.json`, the root ESLint configuration, `.gitignore`, `.vscode/launch.json` and `docs/capabilities.md` are unchanged, and the product's libraries resolve through the fixed import-name patterns
 
 ### Requirement: Generated source is product-owned
 
@@ -92,7 +92,7 @@ Generated source SHALL become editable product-owned source with no synchronizat
 
 ### Requirement: Generated local setup is executable
 
-A generated product SHALL include the environment example its instructions reference, a product-owned Drizzle schema/configuration location and native migration generation/application commands. Commands SHALL target its configured business database, preserve applied migrations, and require no live provider. Local identity setup and product grants SHALL be documented.
+A generated product SHALL include the environment example its instructions reference, a product-owned Drizzle schema/configuration location, native migration generation/application commands and a native command that creates its local role and database from its configuration when they are missing and closes the database to other roles. Commands SHALL target its configured business database, preserve applied migrations, and require no live provider. Local identity setup and product grants SHALL be documented.
 
 #### Scenario: Fresh local setup
 

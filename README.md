@@ -1,10 +1,10 @@
 # Application Foundation
 
-White-label Nx monorepo for building independently owned applications on one architecture-opinionated stack. [AGENTS.md](AGENTS.md) routes contributors and [Governance](GOVERNANCE.md) owns engineering, verification and effect rules. Living [OpenSpec specifications](openspec/specs/) hold accepted requirements; the [foundation overview](docs/foundation.md) explains the common engineering foundation and routes to them.
+White-label Nx monorepo for building independently owned applications on one architecture-opinionated stack. As cloned it is one complete application; further applications are created inside the same monorepo. [AGENTS.md](AGENTS.md) routes contributors and [Governance](GOVERNANCE.md) owns engineering, verification and effect rules. Living [OpenSpec specifications](openspec/specs/) hold accepted requirements; the [foundation overview](docs/foundation.md) explains the common engineering foundation and routes to them.
 
 ## Purpose
 
-Each application is generated into this workspace, reuses deliberately shared capabilities and owns its business behavior, theme, data and release artifact. Applications do not need to look or work alike, and the workspace is not a runtime product registry.
+Each application lives in this workspace, shares its `node_modules`, controls, tokens, tooling, PostgreSQL server and, when it has accounts, identity, and owns its business behavior, theme, data and release artifact. `npm run app:create` returns a running application prepared ahead of time; each created application has its own Git repository. Applications do not need to look or work alike, and the workspace is not a runtime product registry.
 
 Start with the [Application Foundation entry skill](.agents/skills/application-foundation/SKILL.md), then the [capability index](docs/capabilities.md). For UI work, the [design-system skill](.agents/skills/design-system/SKILL.md) shows how to reuse controls and author tokens, themes and layouts.
 
@@ -14,7 +14,7 @@ Start with the [Application Foundation entry skill](.agents/skills/application-f
 - shadcn Base UI controls and Tailwind semantic tokens; each application owns its theme stylesheet.
 - TanStack Query, Zod, generated OpenAPI types/openapi-fetch and ordinary feature mappers; React Router for routed screens.
 - A PostgreSQL/Drizzle business database per application, with reviewed migration files.
-- A shared Better Auth identity service: email/password and username login, verification and recovery email via SMTP, optional Google configuration, and explicit per-application grants.
+- A shared Better Auth identity service for applications that have accounts: email/password and username login, verification and recovery email via SMTP, optional Google configuration, and explicit per-application grants.
 - Local PostgreSQL and Mailpit, container builds, CI checks and dependency update configuration.
 
 ## Start locally
@@ -25,14 +25,11 @@ Use Node 22.22.2+ on the Node 22 line and npm 12 (packageManager records the tes
 npm install -g npm@12.0.2
 npm ci
 npm run services:up
-npm run identity:migrate
-psql "postgresql://foundation:local-development-only@127.0.0.1:5440/postgres" -v ON_ERROR_STOP=1 \
-  -c "CREATE ROLE app LOGIN PASSWORD 'local-app-only'" \
-  -c "CREATE DATABASE app OWNER app"
-npm run db:migrate
-# Separate terminal: npm run dev:identity
 npm run dev
+# Accounts: npm run identity:migrate, then in a separate terminal npm run dev:identity
 ```
+
+`npm run dev` creates the `app` role and database when they are missing and serves `app`; it needs PostgreSQL running. Migrations run only with `npm run db:migrate`.
 
 | Service | Local address |
 | --- | --- |
@@ -42,18 +39,22 @@ npm run dev
 | Mailpit UI / SMTP | http://127.0.0.1:8040 · 127.0.0.1:1040 |
 | Application PostgreSQL admin server / identity PostgreSQL | 127.0.0.1:5440 · 127.0.0.1:5442 |
 
-The landing page is an anonymous Hello world. `GET /api/profile` answers only a signed-in, verified account granted `app`: register through an `AccountGate` screen or the identity API, open the verification email in Mailpit, then run `npm run identity:access -- grant your-email@example.test app`. Signup does not grant access. The [app owner](apps/app-web/AGENTS.md) has the complete setup. Local service credentials are disposable and must never be used in deployment. `npm run services:down` stops services and retains data volumes.
+The landing page is an anonymous Hello world. The identity steps are needed only for signed-in screens and the profile endpoint: `GET /api/profile` answers only a signed-in, verified account granted `app`: register through an `AccountGate` screen or the identity API, open the verification email in Mailpit, then run `npm run identity:access -- grant your-email@example.test app`. Signup does not grant access. The [app owner](apps/app-web/AGENTS.md) has the complete setup. Local service credentials are disposable and must never be used in deployment. `npm run services:down` stops services and retains data volumes.
 
 ## Commands
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` / `npm run dev:identity` | Serve `app-web` and `app-api` / the shared identity service |
+| `npm run dev` / `npm run dev:identity` | Create the `app` database when missing and serve `app-web` and `app-api` (needs PostgreSQL running) / the shared identity service |
+| `npm run app:create -- "Title"` | Take a prepared, running application and print its identifier and addresses; a replacement is prepared in the background |
+| `npm run app:start -- <id>` / `app:stop -- <id>` | Serve an application from its built API with its database created when missing / stop it |
+| `npm run app:save -- <id> "message"` | Commit an application to its own Git repository; push when a remote is configured |
+| `npm run app:prepare` | Prepare a spare application now (creation does this itself) |
 | `npm run build`, `lint`, `typecheck`, `test` | Native Nx targets across all projects (lint adds the file graph and Stylelint) |
 | `npm run verify` | API generation, lint, typecheck, Vitest, architecture tests and builds |
-| `npm run test:e2e` | Playwright: the anonymous landing page and 401, plus identity grants, revocation, untrusted origins, sign-out and account isolation through the app API; needs local services, migrations and built APIs |
+| `npm run test:e2e` | Playwright: the anonymous landing page and 401, plus identity grants, revocation, untrusted origins, sign-out and account isolation through the app API; needs local services, the `app` database (`npm run db:provision`), migrations and built APIs |
 | `npm run api:generate` | Deterministic OpenAPI/client generation; never edit generated output |
-| `npm run db:generate` / `npm run db:migrate` | Drizzle migration generation and application for `app-api`; review SQL before migrating |
+| `npm run db:generate` / `npm run db:migrate` / `npm run db:provision` | Drizzle migration generation and application for `app-api`; review SQL before migrating / the role and database creation the tools and CI call |
 | `npm run identity:migrate` / `npm run identity:access` | Platform identity migrations / operator grant and revoke |
 | `npm run seo` | Local discovery checks of production output ([SEO usage](tools/seo/README.md)) |
 | `npm run services:up` / `services:down` | Local PostgreSQL and Mailpit |
@@ -62,7 +63,7 @@ The landing page is an anonymous Hello world. `GET /api/profile` answers only a 
 | `npm run openspec -- <args>` | Pinned OpenSpec CLI with the repository profile |
 | `npm run format` | Prettier |
 
-Generate applications and previews with `npx nx generate @application-foundation/scaffolding:product --help` and `npx nx generate @application-foundation/scaffolding:product-ui --help`; see [scaffolding usage](tools/scaffolding/README.md). Use native Nx generators (`npx nx g @nx/react:library`, `npx nx g @nx/nest:library`) with scope/platform/type tags for other projects and `npx shadcn@latest add <component>` for owned shared UI source.
+Create applications with `npm run app:create`. The generators remain for a named application and for previews: `npx nx generate @application-foundation/scaffolding:product --help` and `npx nx generate @application-foundation/scaffolding:product-ui --help`; see [scaffolding usage](tools/scaffolding/README.md). Use native Nx generators (`npx nx g @nx/react:library`, `npx nx g @nx/nest:library`) with scope/platform/type tags for other projects and `npx shadcn@latest add <component>` for owned shared UI source.
 
 ## Layout and ownership
 
@@ -84,7 +85,8 @@ Container definitions and CI are supplied; cloud resources are not provisioned. 
 
 Included capabilities:
 
-- The `product` generator for authenticated React/Nest/PostgreSQL applications and the `product-ui` generator for backend-free themed previews.
+- Application creation from prepared, running applications (`npm run app:create`), each with its own Git repository.
+- The `product` generator for React/Nest/PostgreSQL applications that use shared identity when they have accounts, and the `product-ui` generator for backend-free themed previews.
 - One initial application, `app`, with an anonymous landing page and a protected profile endpoint.
 - Shared Better Auth identity service and per-application grants; shared account controls (`AccountGate`, `AccountForm`, `useAccountSession`).
 - Shared UI controls and semantic-token mapping; application-owned theme stylesheets.

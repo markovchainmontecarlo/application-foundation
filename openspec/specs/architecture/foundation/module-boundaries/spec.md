@@ -55,7 +55,7 @@ Modules that render JSX in frontend projects, other than data-access and API-cli
 
 #### Scenario: Feature screen imports a generated client
 
-- **WHEN** a feature `.tsx` module imports `@application-foundation/<product>-api-client`
+- **WHEN** a feature `.tsx` module imports `@application-foundation/api-client/<product>`
 - **THEN** lint reports `architecture/no-transport-in-presentation`
 
 ### Requirement: Domain code is framework-free

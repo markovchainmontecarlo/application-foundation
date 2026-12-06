@@ -1,22 +1,23 @@
 # Authenticated product generator
 
-Use for a new private React/Nest product foundation in this workspace. It composes native Nx generators and wires shared identity/account/UI, product-owned feature and data-access libraries, generated OpenAPI transport, a theme, scope rules, contributor routing and a non-indexing policy. It does not invent business workflows or generate public-search pages.
+`npm run app:create` is the way to add an application: it takes a prepared application this generator made ahead of time. Use the generator directly for a named React/Nest product foundation in this workspace. It composes native Nx generators and wires shared identity/account/UI, product-owned feature and data-access libraries, generated OpenAPI transport, a theme, scope rules, contributor routing and a non-indexing policy. It does not invent business workflows or generate public-search pages.
 
-It generates the single supported stack: React/Vite, NestJS, PostgreSQL with Drizzle conventions and the shared Better Auth identity service. There are no stack-selection options; [scaffolding routing](AGENTS.md) lists its verification.
+It generates the single supported stack: React/Vite, NestJS, PostgreSQL with Drizzle conventions and, for products with accounts, the shared Better Auth identity service. It writes only inside the product's directories; import names are `@application-foundation/<layer>/<name>`, resolved by fixed patterns in `tsconfig.base.json`. There are no stack-selection options; [scaffolding routing](AGENTS.md) lists its verification.
 
 ```sh
 npx nx generate @application-foundation/scaffolding:product --help
 npx nx generate @application-foundation/scaffolding:product --name=workshop --webPort=4450 --apiPort=4451 --dry-run
 npx nx generate @application-foundation/scaffolding:product --name=workshop --webPort=4450 --apiPort=4451
 npx nx run workshop-api:api-generate
+npm run app:start -- workshop
 npx nx run-many -t build,typecheck,lint -p workshop-web workshop-api
 npx nx run workshop-web:seo
 npx nx run workshop-api:prune
 ```
 
-Names must be lowercase kebab-case; ports must be distinct, available in repository configuration, and 1024–65535. Existing destinations are refused. Native Tree/dry-run handles writes. Refresh the workspace lockfile after generation because it adds the API workspace package and its lockfile link; inspect the diff before committing.
+Names must be lowercase kebab-case; ports must be distinct, available in repository configuration, and 1024–65535. Existing destinations are refused. Native Tree/dry-run handles writes.
 
-Frontend libraries are generated under `libs/<name>/frontend/{feature,data-access,api-client}`; the API library `libs/<name>/api` holds `src/transport`, `src/infrastructure` (pool, Drizzle database and an empty schema module) and `src/composition`, with `drizzle.config.ts` beside them. The generated web `AGENTS.md` lists the executable local setup: create the product's own role and database on a PostgreSQL server you choose, run `npx nx run <name>-api:db-migrate` (it reports that no migrations exist until tables are defined), trust the web origin in identity `TRUSTED_ORIGINS`, serve with `DOTENV_CONFIG_PATH=apps/<name>-api/.env.example` and grant the account. Do not give the API identity database credentials. No database or product grant is provisioned automatically.
+Frontend libraries are generated under `libs/<name>/frontend/{feature,data-access,api-client}`; the API library `libs/<name>/api` holds `src/transport`, `src/infrastructure` (pool, Drizzle database and an empty schema module) and `src/composition`, with `drizzle.config.ts` beside them. The generated web `AGENTS.md` lists the local setup: `npm run app:start -- <name>` creates the product's role and database when missing and serves it; `npx nx run <name>-api:db-migrate` applies migrations explicitly (it reports that no migrations exist until tables are defined). Accounts need the identity service running and a grant; the local identity configuration already trusts every web origin on `127.0.0.1`. Do not give the API identity database credentials. No product grant is provisioned automatically.
 
 The generated landing page is an anonymous Hello world with no shell; mount signed-in screens inside `AccountGate`. Agree the product's business scope before implementing business behavior. The generated profile endpoint is a foundation only. Define tables, `db-generate` migrations and browser/authorization tests for the actual product. Static marketing pages should follow [rendering guidance](../../docs/operations/new-product.md#public-pages-and-seo) instead.
 
@@ -37,7 +38,7 @@ Generation gives you a buildable preview scaffold, **not three completed designs
 
 | Generator owns                             | AI/contributor owns                                            |
 | ------------------------------------------ | -------------------------------------------------------------- |
-| Nx app/library, tags, alias, Vite/Tailwind | accepted scope and acceptance criteria                         |
+| Nx app/library, tags, import name, Vite/Tailwind | accepted scope and acceptance criteria                         |
 | routes and named screen files              | independent markup, responsive layout and interaction behavior |
 | semantic token declarations                | palette, typography, density, radii, section overrides         |
 | noindex preview configuration              | audience changes and appropriate public rendering              |
