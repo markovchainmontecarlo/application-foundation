@@ -1,0 +1,111 @@
+{
+  "name": "app-api",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/app/api/src",
+  "projectType": "application",
+  "tags": [
+    "scope:app",
+    "platform:backend",
+    "type:app"
+  ],
+  "targets": {
+    "prune-lockfile": {
+      "dependsOn": [
+        "build"
+      ],
+      "cache": true,
+      "executor": "@nx/js:prune-lockfile",
+      "outputs": [
+        "{workspaceRoot}/dist/apps/app-api/package.json",
+        "{workspaceRoot}/dist/apps/app-api/package-lock.json"
+      ],
+      "options": {
+        "buildTarget": "build"
+      }
+    },
+    "copy-workspace-modules": {
+      "dependsOn": [
+        "build"
+      ],
+      "cache": true,
+      "outputs": [
+        "{workspaceRoot}/dist/apps/app-api/workspace_modules"
+      ],
+      "executor": "@nx/js:copy-workspace-modules",
+      "options": {
+        "buildTarget": "build"
+      }
+    },
+    "prune": {
+      "dependsOn": [
+        "prune-lockfile",
+        "copy-workspace-modules"
+      ],
+      "executor": "nx:noop"
+    },
+    "serve": {
+      "continuous": true,
+      "executor": "@nx/js:node",
+      "defaultConfiguration": "development",
+      "dependsOn": [
+        "build"
+      ],
+      "options": {
+        "buildTarget": "app-api:build",
+        "runBuildTargetDependencies": false
+      },
+      "configurations": {
+        "development": {
+          "buildTarget": "app-api:build:development"
+        },
+        "production": {
+          "buildTarget": "app-api:build:production"
+        }
+      }
+    },
+    "typecheck": {
+      "command": "tsc --noEmit -p apps/app/api/tsconfig.app.json",
+      "dependsOn": [
+        {
+          "target": "api-generate",
+          "projects": [
+            "app-api"
+          ]
+        }
+      ]
+    },
+    "api-generate": {
+      "command": "tsx --tsconfig tsconfig.base.json apps/app/api/openapi.ts && openapi-typescript apps/app/libs/frontend/api-client/generated/openapi.json -o apps/app/libs/frontend/api-client/src/schema.d.ts"
+    },
+    "db-generate": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "drizzle-kit generate --config apps/app/libs/api/drizzle.config.ts",
+        "env": {
+          "DOTENV_CONFIG_PATH": "apps/app/api/.env.example"
+        }
+      }
+    },
+    "db-migrate": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "tsx --tsconfig tsconfig.base.json tools/migrate.ts apps/app/libs/api/migrations",
+        "env": {
+          "DOTENV_CONFIG_PATH": "apps/app/api/.env.example"
+        }
+      }
+    },
+    "db-provision": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "tsx --tsconfig tsconfig.base.json tools/provision.ts",
+        "env": {
+          "DOTENV_CONFIG_PATH": "apps/app/api/.env.example"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "name": "app-web",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/app/web/src",
+  "projectType": "application",
+  "tags": [
+    "scope:app",
+    "platform:frontend",
+    "type:app"
+  ],
+  "targets": {
+    "typecheck": {
+      "command": "tsc --noEmit -p apps/app/web/tsconfig.app.json",
+      "dependsOn": [
+        {
+          "target": "api-generate",
+          "projects": [
+            "app-api"
+          ]
+        }
+      ]
+    },
+    "seo": {
+      "dependsOn": [
+        "build"
+      ],
+      "cache": false,
+      "command": "tsx tools/seo/src/cli.ts --config apps/app/web/seo.json --output artifacts/seo/app-web"
+    },
+    "build": {
+      "dependsOn": [
+        {
+          "target": "api-generate",
+          "projects": [
+            "app-api"
+          ]
+        }
+      ]
+    }
+  },
+  "implicitDependencies": [
+    "seo"
+  ]
+}

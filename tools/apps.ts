@@ -2,29 +2,36 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import {
   appendFileSync,
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   openSync,
   readFileSync,
   readdirSync,
   renameSync,
   rmSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:net';
-import { homedir } from 'node:os';
-import { isAbsolute, join, resolve } from 'node:path';
+import { homedir, tmpdir } from 'node:os';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { parse } from 'dotenv';
 import { Client } from 'pg';
 import { deprovision, provision } from './provision';
 
-// Owns an application's local life in the monorepo: prepare, create, start, stop
-// and save. Creation is fast because the slow work (generation, database, API
-// build, first start) happens ahead of time on a prepared spare.
+// Owns an application's local life in the monorepo: prepare, create, start, stop,
+// save, push, sync, check, fork and remove. Creation is fast because the slow work
+// (generation, database, API build, first start) happens ahead of time on prepared
+// spares.
 //
-// All state is files under .apps/ and the answers of running servers:
-//   .apps/<id>.git        the application's own Git directory
+// An application is one directory, apps/<id>, holding its web app, API and
+// libraries and an ordinary Git repository of its own. The monorepo's Git hides
+// the directory. A created application is a directory under apps/ that holds .git.
+//
+// Other state is files under .apps/ and the answers of running servers:
 //   .apps/<id>.preparing  an application being prepared
 //   .apps/<id>.spare      a prepared application nobody has claimed
 //   .apps/<id>.pid        the process groups of a running application's servers
@@ -33,19 +40,22 @@ import { deprovision, provision } from './provision';
 //   .apps/prepare.log     background preparation output
 // There is no registry, gateway or supervising service.
 //
-// Only create writes to standard output, and only its JSON result; progress and
-// the output of the commands it runs go to standard error.
+// Commands that answer with data print one JSON value on standard output; progress
+// and the output of the commands they run go to standard error. The environment
+// supplies POSTGRES_ADMIN_URL, APP_PORTS (<first>-<last>) and APP_SPARES.
 //
-// Usage: apps.ts prepare | create [title] | start <id> | stop <id> | save <id> [message]
+// Usage: apps.ts prepare | create [title] | start <id> [--background] | stop <id>...
+//   | save <id> [message] [--local] | push [id...] | sync <id> | check <id>
+//   | fork <id> <commit> [title] | remove <id>
 
 const root = process.cwd();
 const state = join(root, '.apps');
 const nx = ['node_modules/nx/dist/bin/nx.js'];
 const tool = ['node_modules/tsx/dist/cli.mjs', '--tsconfig', 'tsconfig.base.json', 'tools/apps.ts'];
 const localAdminUrl = 'postgresql://foundation:local-development-only@127.0.0.1:5440/postgres';
+const adminUrl = () => process.env.POSTGRES_ADMIN_URL ?? localAdminUrl;
 
-const paths = (id: string) => [`apps/${id}-web`, `apps/${id}-api`, `libs/${id}`];
-const gitDir = (id: string) => join(state, `${id}.git`);
+const appDir = (id: string) => join(root, 'apps', id);
 const marker = (id: string, kind: string) => join(state, `${id}.${kind}`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -60,12 +70,17 @@ function git(args: string[], env: NodeJS.ProcessEnv = process.env) {
   return result.stdout.trim();
 }
 
+// Git inside an application's own repository.
+const inApp = (id: string, args: string[]) => git(['-C', `apps/${id}`, ...args]);
+const tryInApp = (id: string, args: string[]) =>
+  spawnSync('git', ['-C', `apps/${id}`, ...args], { cwd: root, encoding: 'utf8' });
+
 const nxEnv = () => ({ ...process.env, NX_SKIP_NATIVE_FILE_CACHE: 'true' });
 
 // The application's environment example is its configuration; its processes never
 // receive the admin connection.
 function appEnv(id: string) {
-  const file = `apps/${id}-api/.env.example`;
+  const file = `apps/${id}/api/.env.example`;
   const values = parse(readFileSync(join(root, file)));
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -115,6 +130,7 @@ function detached(args: string[], log: string) {
 }
 
 async function startInBackground(id: string) {
+  mkdirSync(state, { recursive: true });
   detached([...tool, 'start', id], marker(id, 'log'));
   for (let waited = 0; waited < 180_000; waited += 500) {
     if (await answers(id)) return;
@@ -134,7 +150,7 @@ async function supervise(id: string) {
   const children: ChildProcess[] = [
     ['--watch', `dist/apps/${id}-api/main.js`],
     [...nx, 'run', `${id}-api:build`, '--watch'],
-    ['node_modules/vite/bin/vite.js', '--config', `apps/${id}-web/vite.config.mts`, '--strictPort'],
+    ['node_modules/vite/bin/vite.js', '--config', `apps/${id}/web/vite.config.mts`, '--strictPort'],
   ].map((args) =>
     // Each child leads its own process group so stopping reaches its descendants. None
     // takes the terminal (Vite's shortcuts and Nx's pseudo-terminal put it into raw
@@ -162,7 +178,7 @@ async function supervise(id: string) {
 }
 
 async function start(id: string, background: boolean) {
-  if (!existsSync(join(root, `apps/${id}-api/.env.example`)))
+  if (!existsSync(join(appDir(id), 'api/.env.example')))
     throw Error(`No application ${id} in this monorepo`);
   if (await answers(id)) {
     const { web, api } = appEnv(id);
@@ -175,7 +191,8 @@ async function start(id: string, background: boolean) {
 }
 
 // Signals each recorded server's process group whose command still names the
-// application, so a recycled pid is never signalled.
+// application (its build output or its directory), so a recycled pid is never
+// signalled.
 function stop(id: string) {
   const file = marker(id, 'pid');
   const pids = existsSync(file) ? readFileSync(file, 'utf8').split('\n').map(Number) : [];
@@ -183,7 +200,7 @@ function stop(id: string) {
   let stopped = false;
   for (const pid of pids.filter(Number.isInteger)) {
     const command = spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout;
-    if (!command.includes(`${id}-`)) continue;
+    if (!command.includes(`${id}-`) && !command.includes(`apps/${id}/`)) continue;
     try {
       process.kill(-pid, 'SIGTERM');
       stopped = true;
@@ -203,7 +220,7 @@ function excludesFile() {
   return inside.status === 0 ? resolve(root, inside.stdout.trim(), 'info/apps-exclude') : undefined;
 }
 
-const excludeLines = (id: string) => paths(id).map((p) => `/${p}/`);
+const excludeLine = (id: string) => `/apps/${id}/`;
 
 function hideFromFoundation(id: string) {
   const file = excludesFile();
@@ -218,7 +235,14 @@ function hideFromFoundation(id: string) {
     appendFileSync(file, '\n# Applications created with tools/apps.ts\n');
     git(['config', '--local', 'core.excludesFile', file]);
   }
-  appendFileSync(file, excludeLines(id).map((line) => `${line}\n`).join(''));
+  appendFileSync(file, `${excludeLine(id)}\n`);
+}
+
+// Where a build outside staging fetches the shared revision from: the monorepo's
+// origin, or without one this monorepo itself on this machine.
+function foundationRepository() {
+  const origin = spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: root, encoding: 'utf8' });
+  return origin.status === 0 ? origin.stdout.trim() : root;
 }
 
 function foundationRevision() {
@@ -226,56 +250,141 @@ function foundationRevision() {
   return head.status === 0 ? head.stdout.trim() : 'unknown';
 }
 
+// The pin: which shared revision the application's files run against and where
+// it sits in that tree.
 function recordFoundation(id: string) {
-  const revision = foundationRevision();
+  const commit = foundationRevision();
   writeFileSync(
-    join(root, `libs/${id}/foundation.json`),
-    JSON.stringify({ foundation: revision }, null, 2) + '\n',
+    join(appDir(id), 'foundation.json'),
+    JSON.stringify({ app: id, repository: foundationRepository(), commit }, null, 2) + '\n',
   );
-  return revision;
+  return commit;
 }
 
-// The application's own repository tracks only its directories, over the same
-// working files the monorepo runs.
 function createRepository(id: string, revision: string) {
-  const dir = gitDir(id);
-  git(['init', '--bare', '-b', 'main', dir]);
-  git(['--git-dir', dir, 'config', 'core.bare', 'false']);
-  git(['--git-dir', dir, 'config', 'core.worktree', '../..']);
-  writeFileSync(
-    join(dir, 'info/exclude'),
-    [
-      '/*',
-      '!/apps/',
-      '/apps/*',
-      `!/apps/${id}-web/`,
-      `!/apps/${id}-api/`,
-      '!/libs/',
-      '/libs/*',
-      `!/libs/${id}/`,
-      '',
-    ].join('\n'),
-  );
-  git(['--git-dir', dir, 'add', '-A', '--', ...paths(id)]);
-  git([
-    '--git-dir', dir, 'commit', '--no-gpg-sign', '-q',
-    '-m', `Prepared from Application Foundation ${revision}`,
-  ]);
+  git(['init', '-q', '-b', 'main', `apps/${id}`]);
+  inApp(id, ['add', '-A']);
+  inApp(id, ['commit', '--no-gpg-sign', '-q', '-m', `Prepared from Application Foundation ${revision}`]);
 }
 
-function save(id: string, message: string) {
-  const dir = gitDir(id);
-  if (!existsSync(dir))
+// Applications with a repository of their own, prepared spares included.
+function createdApps() {
+  return readdirSync(join(root, 'apps')).filter((id) => existsSync(join(appDir(id), '.git')));
+}
+
+function requireRepository(id: string) {
+  if (!existsSync(join(appDir(id), '.git')))
     throw Error(`${id} has no repository of its own; only applications made with app:create have one`);
+}
+
+const staged = (args: string[]) => spawnSync('git', [...args, 'diff', '--cached', '--quiet'], { cwd: root }).status !== 0;
+
+// Records a change: shared files first, so the application's pin names a revision
+// that holds what it ran against; then the application; then every other
+// application's pin when the shared revision moved.
+function save(id: string, message: string, options: { local?: boolean } = {}) {
+  requireRepository(id);
+  let shared: string | null = null;
+  if (git(['status', '--porcelain'])) {
+    git(['add', '-A']);
+    git(['commit', '--no-gpg-sign', '-q', '-m', `Shared: ${message} (${id})`]);
+    shared = foundationRevision();
+  }
   recordFoundation(id);
-  git(['--git-dir', dir, 'add', '-A', '--', ...paths(id)]);
-  const staged = spawnSync('git', ['--git-dir', dir, 'diff', '--cached', '--quiet'], { cwd: root });
-  if (staged.status !== 0)
-    git(['--git-dir', dir, 'commit', '--no-gpg-sign', '-q', '-m', message]);
-  if (git(['--git-dir', dir, 'remote']).split('\n').includes('origin')) {
-    git(['--git-dir', dir, 'push', '-q', 'origin', 'HEAD']);
-    console.error(`Saved ${id} and pushed to origin.`);
-  } else console.error(`Saved ${id}.`);
+  inApp(id, ['add', '-A']);
+  let commit: string | null = null;
+  if (staged(['-C', `apps/${id}`])) {
+    inApp(id, ['commit', '--no-gpg-sign', '-q', '-m', message]);
+    commit = inApp(id, ['rev-parse', 'HEAD']);
+  }
+  const pinned: string[] = [];
+  if (shared)
+    for (const other of createdApps().filter((a) => a !== id)) {
+      recordFoundation(other);
+      inApp(other, ['add', 'foundation.json']);
+      if (!staged(['-C', `apps/${other}`])) continue;
+      inApp(other, ['commit', '--no-gpg-sign', '-q', '-m', `Shared layer ${shared.slice(0, 7)}`]);
+      pinned.push(other);
+    }
+  console.error(`Saved ${id}.`);
+  return { id, commit, shared, pinned, sync: options.local ? undefined : sync(id) };
+}
+
+const hasOrigin = (id: string) => inApp(id, ['remote']).split('\n').includes('origin');
+const firstLine = (text: string) => text.trim().split('\n')[0] ?? '';
+
+// Commits the remote has that this repository lacks, after a fetch; 0 when the
+// remote has no such branch yet.
+function incoming(id: string) {
+  const branch = inApp(id, ['rev-parse', '--abbrev-ref', 'HEAD']);
+  const remote = `origin/${branch}`;
+  if (tryInApp(id, ['rev-parse', '--verify', '-q', remote]).status !== 0) return { remote, count: 0 };
+  return { remote, count: Number(inApp(id, ['rev-list', '--count', `HEAD..${remote}`])) };
+}
+
+type PushState = { id: string; state: 'no-remote' | 'pushed' | 'behind' | 'failed'; reason?: string };
+
+// Never changes working files.
+function pushOne(id: string): PushState {
+  if (!hasOrigin(id)) return { id, state: 'no-remote' };
+  const fetched = tryInApp(id, ['fetch', '-q', 'origin']);
+  if (fetched.status !== 0) return { id, state: 'failed', reason: firstLine(fetched.stderr) };
+  if (incoming(id).count) return { id, state: 'behind' };
+  const pushed = tryInApp(id, ['push', '-q', 'origin', 'HEAD']);
+  return pushed.status === 0 ? { id, state: 'pushed' } : { id, state: 'failed', reason: firstLine(pushed.stderr) };
+}
+
+function pushShared(): PushState | null {
+  const origin = spawnSync('git', ['remote'], { cwd: root, encoding: 'utf8' }).stdout.split('\n');
+  if (!origin.includes('origin')) return null;
+  const pushed = spawnSync('git', ['push', '-q', 'origin', 'HEAD'], { cwd: root, encoding: 'utf8' });
+  return pushed.status === 0
+    ? { id: '.', state: 'pushed' }
+    : { id: '.', state: 'failed', reason: firstLine(pushed.stderr) };
+}
+
+// Pushes the named applications, or every created application with a remote, then
+// the monorepo's shared commits when it has an origin.
+function push(ids: string[]) {
+  const apps = (ids.length ? ids : createdApps().filter(hasOrigin)).map((id) => {
+    requireRepository(id);
+    return pushOne(id);
+  });
+  return { apps, shared: pushShared() };
+}
+
+// Takes the remote's commits in, then pushes. A merge that conflicts is aborted so
+// the working files stay as they were, and the conflicted files are reported.
+function sync(id: string) {
+  requireRepository(id);
+  const result = (state: string, extra: { integrated?: string; files?: string[]; reason?: string } = {}) => ({
+    id,
+    state,
+    integrated: extra.integrated ?? null,
+    files: extra.files ?? [],
+    reason: extra.reason ?? null,
+  });
+  if (!hasOrigin(id)) return result('no-remote');
+  const fetched = tryInApp(id, ['fetch', '-q', 'origin']);
+  if (fetched.status !== 0) return result('failed', { reason: firstLine(fetched.stderr) });
+  const { remote, count } = incoming(id);
+  let integrated: string | undefined;
+  if (count) {
+    if (inApp(id, ['status', '--porcelain']))
+      return result('failed', { reason: 'The application has uncommitted changes; save them first.' });
+    const merged = tryInApp(id, ['merge', '--no-edit', '--no-gpg-sign', remote]);
+    if (merged.status !== 0) {
+      const files = inApp(id, ['diff', '--name-only', '--diff-filter=U']).split('\n').filter(Boolean);
+      tryInApp(id, ['merge', '--abort']);
+      return files.length
+        ? result('conflict', { files, reason: `Conflicts in ${files.join(', ')}` })
+        : result('failed', { reason: firstLine(merged.stderr) });
+    }
+    integrated = inApp(id, ['rev-parse', 'HEAD']);
+  }
+  const pushed = pushOne(id);
+  pushShared();
+  return result(pushed.state === 'pushed' ? 'pushed' : pushed.state, { integrated, reason: pushed.reason });
 }
 
 function idsWith(kind: string) {
@@ -285,25 +394,28 @@ function idsWith(kind: string) {
     .map((f) => f.slice(0, -kind.length - 1));
 }
 
-// Removes everything a preparation made: servers, role and database, files, its own
-// repository and its lines in the foundation's excludes file. The role and database
-// go first, so an unreachable server leaves the marker for the next preparation.
+// Removes everything an application has: servers, role and database, files, its
+// repository, its build output and its line in the foundation's excludes file. The
+// role and database go first, so an unreachable server leaves the files for the
+// next attempt.
 async function discard(id: string) {
   stop(id);
-  const example = join(root, `apps/${id}-api/.env.example`);
-  if (existsSync(example)) await deprovision(appEnv(id).values.DATABASE_URL);
+  if (existsSync(join(appDir(id), 'api/.env.example'))) await deprovision(appEnv(id).values.DATABASE_URL);
   const excludes = excludesFile();
-  if (excludes && existsSync(excludes)) {
-    const lines = new Set(excludeLines(id));
+  if (excludes && existsSync(excludes))
     writeFileSync(
       excludes,
-      readFileSync(excludes, 'utf8').split('\n').filter((line) => !lines.has(line)).join('\n'),
+      readFileSync(excludes, 'utf8').split('\n').filter((line) => line !== excludeLine(id)).join('\n'),
     );
-  }
-  for (const p of paths(id)) rmSync(join(root, p), { recursive: true, force: true });
-  rmSync(join(root, `dist/apps/${id}-api`), { recursive: true, force: true });
-  rmSync(gitDir(id), { recursive: true, force: true });
+  rmSync(appDir(id), { recursive: true, force: true });
+  for (const kind of ['api', 'web']) rmSync(join(root, `dist/apps/${id}-${kind}`), { recursive: true, force: true });
   for (const kind of ['preparing', 'spare', 'pid', 'log']) rmSync(marker(id, kind), { force: true });
+}
+
+async function remove(id: string) {
+  requireRepository(id);
+  await discard(id);
+  console.error(`Removed ${id}.`);
 }
 
 // One preparation at a time; a holder that died releases the lock to the next caller.
@@ -329,14 +441,17 @@ async function lock() {
   }
 }
 
+const portPattern = /(port\s*:\s*|PORT=|127\.0\.0\.1:)(\d+)\b/g;
+
+// Ports configured for other applications: shared applications directly under
+// apps/<name>, and created and generated ones under apps/<name>/{web,api}.
 function usedPorts() {
   const used = new Set<number>();
   for (const app of readdirSync(join(root, 'apps')))
-    for (const file of ['vite.config.mts', '.env.example']) {
+    for (const file of ['vite.config.mts', '.env.example', 'web/vite.config.mts', 'api/.env.example']) {
       const path = join(root, 'apps', app, file);
       if (!existsSync(path)) continue;
-      for (const match of readFileSync(path, 'utf8').matchAll(/(?:port\s*:\s*|PORT=|127\.0\.0\.1:)(\d+)\b/g))
-        used.add(Number(match[1]));
+      for (const match of readFileSync(path, 'utf8').matchAll(portPattern)) used.add(Number(match[2]));
     }
   return used;
 }
@@ -348,54 +463,93 @@ const bindable = (port: number) =>
       .listen(port, '127.0.0.1', () => server.close(() => done(true)));
   });
 
+// Searches only this monorepo's APP_PORTS range, so monorepos on one machine with
+// disjoint ranges never share a port, running or stopped.
 async function freePorts() {
+  const range = process.env.APP_PORTS ?? '4500-65535';
+  const [first, last] = range.split('-').map(Number);
+  if (!Number.isInteger(first) || !Number.isInteger(last) || first > last)
+    throw Error(`APP_PORTS must be <first>-<last>, not ${range}`);
   const used = usedPorts();
   const ports: number[] = [];
-  for (let port = 4500; ports.length < 2 && port < 65535; port++)
+  for (let port = first; ports.length < 2 && port <= last; port++)
     if (!used.has(port) && (await bindable(port))) ports.push(port);
+  if (ports.length < 2) throw Error(`No two free ports in ${range}`);
   return ports;
 }
 
-function newId() {
+// An identifier free in this monorepo and on the database server, where every
+// monorepo's roles are visible.
+async function newId(admin: Client) {
   const characters = 'abcdefghijklmnopqrstuvwxyz0123456789';
   for (;;) {
     const id = 'a' + Array.from({ length: 7 }, () => characters[Math.floor(Math.random() * 36)]).join('');
-    if (!existsSync(join(root, `apps/${id}-web`))) return id;
+    if (existsSync(appDir(id))) continue;
+    if ((await admin.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [id])).rowCount) continue;
+    return id;
   }
 }
 
+// A created application runs without the identity service and with its database on
+// the admin connection's server. A product generated by name keeps both settings.
+function configureCreated(id: string) {
+  const file = join(appDir(id), 'api/.env.example');
+  let text = readFileSync(file, 'utf8')
+    .replace(
+      /# IDENTITY_URL and PRODUCT_ID are needed[^\n]*\n# [^\n]*\n# [^\n]*\n/,
+      '# Add IDENTITY_URL and PRODUCT_ID together when the application has accounts.\n',
+    )
+    .replace(/^(IDENTITY_URL|PRODUCT_ID)=.*\n/gm, '');
+  if (process.env.POSTGRES_ADMIN_URL) {
+    const host = new URL(process.env.POSTGRES_ADMIN_URL).host;
+    text = text.replace(/^(DATABASE_URL=postgresql:\/\/[^@]+@)[^/]+/m, `$1${host}`);
+  }
+  writeFileSync(file, text);
+}
+
+// Keeps APP_SPARES (default 1) prepared, running applications.
 async function prepare() {
+  const spares = Number(process.env.APP_SPARES ?? 1);
   const release = await lock();
   try {
     for (const id of idsWith('preparing')) await discard(id);
-    if (idsWith('spare').length) return;
-    const admin = new Client({ connectionString: process.env.POSTGRES_ADMIN_URL ?? localAdminUrl });
-    try {
-      await admin.connect();
-    } catch (e) {
-      throw Error(`PostgreSQL is not reachable (npm run services:up, or set POSTGRES_ADMIN_URL): ${e}`);
-    } finally {
-      await admin.end().catch(() => undefined);
-    }
-    const id = newId();
-    const [web, api] = await freePorts();
-    writeFileSync(marker(id, 'preparing'), '');
-    hideFromFoundation(id);
-    run(
-      [...nx, 'generate', '@application-foundation/scaffolding:product',
-        `--name=${id}`, `--webPort=${web}`, `--apiPort=${api}`, '--interactive=false'],
-      nxEnv(),
-    );
-    await provision(appEnv(id).values.DATABASE_URL);
-    run([...nx, 'run', `${id}-api:api-generate`], nxEnv());
-    run([...nx, 'run', `${id}-api:build`], nxEnv());
-    createRepository(id, recordFoundation(id));
-    await startInBackground(id);
-    renameSync(marker(id, 'preparing'), marker(id, 'spare'));
-    console.error(`Prepared ${id}.`);
+    while (idsWith('spare').length < spares) await prepareOne();
   } finally {
     release();
   }
+}
+
+async function prepareOne() {
+  const admin = new Client({ connectionString: adminUrl() });
+  let id: string;
+  try {
+    await admin.connect();
+  } catch (e) {
+    await admin.end().catch(() => undefined);
+    throw Error(`PostgreSQL is not reachable (npm run services:up, or set POSTGRES_ADMIN_URL): ${e}`);
+  }
+  try {
+    id = await newId(admin);
+  } finally {
+    await admin.end().catch(() => undefined);
+  }
+  const [web, api] = await freePorts();
+  mkdirSync(state, { recursive: true });
+  writeFileSync(marker(id, 'preparing'), '');
+  hideFromFoundation(id);
+  run(
+    [...nx, 'generate', '@application-foundation/scaffolding:product',
+      `--name=${id}`, `--webPort=${web}`, `--apiPort=${api}`, '--interactive=false'],
+    nxEnv(),
+  );
+  configureCreated(id);
+  await provision(appEnv(id).values.DATABASE_URL);
+  run([...nx, 'run', `${id}-api:api-generate`], nxEnv());
+  run([...nx, 'run', `${id}-api:build`], nxEnv());
+  createRepository(id, recordFoundation(id));
+  await startInBackground(id);
+  renameSync(marker(id, 'preparing'), marker(id, 'spare'));
+  console.error(`Prepared ${id}.`);
 }
 
 function claim() {
@@ -409,10 +563,8 @@ function claim() {
   return undefined;
 }
 
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-async function create(title?: string) {
+// A prepared application, running, taken by this caller.
+async function claimRunning() {
   let prepared = false;
   let id = claim();
   while (!id) {
@@ -423,26 +575,147 @@ async function create(title?: string) {
   }
   const started = await start(id, true);
   if (started) console.error(`${id} was not running; started its servers.`);
-  const name = title?.trim() || id;
-  const index = join(root, `apps/${id}-web/index.html`);
+  return { id, prepared, started };
+}
+
+const escapeHtml = (text: string) =>
+  text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+function setTitle(id: string, name: string) {
+  const index = join(appDir(id), 'web/index.html');
   writeFileSync(
     index,
     readFileSync(index, 'utf8').replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(name)}</title>`),
   );
-  save(id, `Created: ${name}`);
-  detached([...tool, 'prepare'], join(state, 'prepare.log'));
-  const { web, api } = appEnv(id);
-  console.log(JSON.stringify({ id, title: name, web, api, prepared, started }, null, 2));
 }
 
+async function create(title?: string) {
+  const { id, prepared, started } = await claimRunning();
+  const name = title?.trim() || id;
+  setTitle(id, name);
+  save(id, `Created: ${name}`, { local: true });
+  detached([...tool, 'prepare'], join(state, 'prepare.log'));
+  const { web, api } = appEnv(id);
+  return { id, title: name, web, api, prepared, started };
+}
+
+function ports(id: string) {
+  const web = Number(/port\s*:\s*(\d+)/.exec(readFileSync(join(appDir(id), 'web/vite.config.mts'), 'utf8'))?.[1]);
+  return { web, api: Number(appEnv(id).values.PORT) };
+}
+
+function filesUnder(dir: string): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    const path = join(dir, entry);
+    return statSync(path).isDirectory() ? filesUnder(path) : [path];
+  });
+}
+
+// A new application with the files of <source> at <commit>, under its own id,
+// ports and database, with a history of its own.
+async function fork(source: string, commit: string, title?: string) {
+  requireRepository(source);
+  const from = ports(source);
+  const { id, prepared, started } = await claimRunning();
+  const to = ports(id);
+  const scratch = mkdtempSync(join(tmpdir(), `fork-${id}-`));
+  try {
+    const archive = join(scratch, 'source.tar');
+    const tree = join(scratch, 'tree');
+    mkdirSync(tree);
+    inApp(source, ['archive', '-o', archive, commit]);
+    const extracted = spawnSync('tar', ['-xf', archive, '-C', tree], { encoding: 'utf8' });
+    if (extracted.status !== 0) throw Error(`tar: ${extracted.stderr}`);
+    const portMap = new Map([[from.web, to.web], [from.api, to.api]]);
+    for (const file of filesUnder(tree)) {
+      const content = readFileSync(file);
+      if (!content.includes(0)) {
+        const text = content
+          .toString('utf8')
+          .replaceAll(source, id)
+          .replace(portPattern, (match, prefix: string, port: string) =>
+            portMap.has(Number(port)) ? `${prefix}${portMap.get(Number(port))}` : match,
+          );
+        writeFileSync(file, text);
+      }
+      const renamed = join(tree, relative(tree, file).replaceAll(source, id));
+      if (renamed !== file) {
+        mkdirSync(resolve(renamed, '..'), { recursive: true });
+        renameSync(file, renamed);
+      }
+    }
+    for (const entry of readdirSync(appDir(id)))
+      if (entry !== '.git') rmSync(join(appDir(id), entry), { recursive: true, force: true });
+    cpSync(tree, appDir(id), { recursive: true });
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+  const name = title?.trim() || id;
+  setTitle(id, name);
+  run([...nx, 'run', `${id}-api:api-generate`], nxEnv());
+  run([...nx, 'run', `${id}-api:db-migrate`], appEnv(id).env);
+  run([...nx, 'run', `${id}-api:build`], nxEnv());
+  save(id, `Started from ${source} at ${commit.slice(0, 7)}`, { local: true });
+  detached([...tool, 'prepare'], join(state, 'prepare.log'));
+  const { web, api } = appEnv(id);
+  return { id, title: name, web, api, prepared, started };
+}
+
+// Lints and typechecks the application's projects without running the targets
+// they depend on, so the check writes no file, then applies the stylesheet rules.
+function check(id: string) {
+  requireRepository(id);
+  const steps = [
+    [...nx, 'run-many', '-t', 'lint', 'typecheck', `--projects=tag:scope:${id}`, '--exclude-task-dependencies'],
+    ['node_modules/stylelint/bin/stylelint.mjs', `apps/${id}/**/*.css`],
+  ];
+  let failed = false;
+  for (const step of steps) {
+    const result = spawnSync(process.execPath, step, { cwd: root, env: nxEnv(), stdio: ['ignore', 'inherit', 'inherit'] });
+    if (result.status !== 0) failed = true;
+  }
+  if (failed) process.exitCode = 1;
+}
+
+function lastLines(file: string, count: number) {
+  return existsSync(file) ? readFileSync(file, 'utf8').trimEnd().split('\n').slice(-count).join('\n') : '';
+}
+
+const usage =
+  'Usage: apps.ts prepare | create [title] | start <id> [--background] | stop <id>... | save <id> [message] [--local]' +
+  ' | push [id...] | sync <id> | check <id> | fork <id> <commit> [title] | remove <id>';
+
+const print = (value: unknown) => console.log(JSON.stringify(value, null, 2));
+
 async function main() {
-  const [command, id, ...rest] = process.argv.slice(2);
+  const [command, ...args] = process.argv.slice(2);
+  const flags = new Set(args.filter((a) => a.startsWith('--')));
+  const [id, ...rest] = args.filter((a) => !a.startsWith('--'));
   if (command === 'prepare') return prepare();
-  if (command === 'create') return create([id, ...rest].filter(Boolean).join(' '));
-  if (!id) throw Error('Usage: apps.ts prepare | create [title] | start <id> | stop <id> | save <id> [message]');
-  if (command === 'start') return void (await start(id, false));
-  if (command === 'stop') return stop(id);
-  if (command === 'save') return save(id, rest.join(' ') || 'Saved');
+  if (command === 'create') return print(await create([id, ...rest].filter(Boolean).join(' ')));
+  if (command === 'push') return print(push([id, ...rest].filter(Boolean)));
+  if (!id) throw Error(usage);
+  if (command === 'start') {
+    if (!flags.has('--background')) return void (await start(id, false));
+    try {
+      await start(id, true);
+    } catch (e) {
+      console.error(lastLines(marker(id, 'log'), 20));
+      throw e;
+    }
+    const { web, api } = appEnv(id);
+    return print({ id, web, api });
+  }
+  if (command === 'stop') return [id, ...rest].forEach(stop);
+  if (command === 'save') return print(save(id, rest.join(' ') || 'Saved', { local: flags.has('--local') }));
+  if (command === 'sync') return print(sync(id));
+  if (command === 'check') return check(id);
+  if (command === 'remove') return remove(id);
+  if (command === 'fork') {
+    const [commit, ...title] = rest;
+    if (!commit) throw Error(usage);
+    return print(await fork(id, commit, title.join(' ')));
+  }
   throw Error(`Unknown command ${command}`);
 }
 

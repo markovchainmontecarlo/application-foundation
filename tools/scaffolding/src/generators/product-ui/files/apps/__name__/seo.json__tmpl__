@@ -1,7 +1,0 @@
-{
-  "name": "<%= name %>",
-  "defaultAudience": "preview",
-  "routes": [{"path":"/"},{"path":"/login"},{"path":"/dashboard"}],
-  "artifactDir": "dist/apps/<%= name %>",
-  "viteConfig": "apps/<%= name %>/vite.config.mts"
-}

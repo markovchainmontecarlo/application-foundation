@@ -21,7 +21,7 @@
       ],
       "sourceMaps": true,
       "outFiles": [
-        "${workspaceFolder}/apps/app-api/dist/**/*.(m|c|)js",
+        "${workspaceFolder}/apps/app/api/dist/**/*.(m|c|)js",
         "!**/node_modules/**"
       ]
     }

@@ -1,0 +1,5 @@
+# <%= title %>
+
+An Application Foundation product: a React/Vite web app in `web/`, a NestJS API in `api/` and the product's libraries in `libs/`. It runs inside an Application Foundation monorepo, which supplies the shared components, tooling and dependencies.
+
+`foundation.json` names the monorepo revision this product was last saved against: `repository` is where that revision is, `commit` is the revision and `app` is this directory's name under `apps/`. Read [AGENTS.md](AGENTS.md) for running, changing and building it.

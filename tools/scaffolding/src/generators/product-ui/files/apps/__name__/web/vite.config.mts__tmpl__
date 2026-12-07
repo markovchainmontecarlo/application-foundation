@@ -1,0 +1,18 @@
+import tsconfigPaths from 'vite-tsconfig-paths';
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwind from '@tailwindcss/vite';
+export default defineConfig({
+  root: import.meta.dirname,
+  plugins: [
+    react(),
+    tailwind(),
+    tsconfigPaths({ projects: ['../../../tsconfig.base.json'] }),
+  ],
+  server: {
+    port: <%= port %>,
+    host: '127.0.0.1',
+    strictPort: true,
+  },
+  build: { outDir: '../../../dist/apps/<%= name %>', emptyOutDir: true },
+});

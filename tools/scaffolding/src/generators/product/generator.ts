@@ -31,7 +31,7 @@ export default async function product(tree: Tree, options: ProductOptions) {
   )
     throw Error('Supply a kebab-case name and distinct valid web/API ports');
   const projects = getProjects(tree);
-  const roots = [`apps/${name}-web`, `apps/${name}-api`, `libs/${name}`];
+  const roots = [`apps/${name}`];
   if (
     roots.some((root) => tree.children(root).length) ||
     [...projects.keys()].some((p) => p === name || p.startsWith(name + '-'))
@@ -70,7 +70,7 @@ export default async function product(tree: Tree, options: ProductOptions) {
   );
   const pending = new Map(tree.listChanges().map((c) => [c.path, c.content]));
   await reactApplication(tree, {
-    directory: `apps/${name}-web`,
+    directory: `apps/${name}/web`,
     name: `${name}-web`,
     style: 'css',
     bundler: 'vite',
@@ -86,7 +86,7 @@ export default async function product(tree: Tree, options: ProductOptions) {
     tags: `scope:${name},platform:frontend,type:app`,
   });
   await nestApplication(tree, {
-    directory: `apps/${name}-api`,
+    directory: `apps/${name}/api`,
     name: `${name}-api`,
     unitTestRunner: 'none',
     e2eTestRunner: 'none',
@@ -96,10 +96,11 @@ export default async function product(tree: Tree, options: ProductOptions) {
     skipFormat: true,
     tags: `scope:${name},platform:backend,type:app`,
   });
-  // Frontend layers live under libs/<name>/frontend; backend layers are directories
-  // inside the single libs/<name>/api project.
+  // The whole product is one directory: web, API and its libraries under
+  // apps/<name>/libs. Frontend layers live under libs/frontend; backend layers are
+  // directories inside the single libs/api project.
   await reactLibrary(tree, {
-    directory: `libs/${name}/frontend/feature`,
+    directory: `apps/${name}/libs/frontend/feature`,
     name: `${name}-feature`,
     importPath: `@application-foundation/feature/${name}`,
     style: 'css',
@@ -119,7 +120,7 @@ export default async function product(tree: Tree, options: ProductOptions) {
     ['data-access', 'frontend'],
   ] as const) {
     await jsLibrary(tree, {
-      directory: `libs/${name}/${module === 'api' ? 'api' : `frontend/${module}`}`,
+      directory: `apps/${name}/libs/${module === 'api' ? 'api' : `frontend/${module}`}`,
       name: `${name}-${module === 'api' ? 'feature-api' : module}`,
       importPath: `@application-foundation/${module === 'api' ? 'feature-api' : module}/${name}`,
       bundler: 'none',
@@ -142,13 +143,13 @@ export default async function product(tree: Tree, options: ProductOptions) {
     } else if (change.type === 'CREATE' && !pending.has(change.path)) tree.delete(change.path);
     else throw Error(`Generation changed a shared file: ${change.path}`);
   }
-  for (const file of tree.children(`apps/${name}-web/src/app`))
-    tree.delete(`apps/${name}-web/src/app/${file}`);
+  for (const file of tree.children(`apps/${name}/web/src/app`))
+    tree.delete(`apps/${name}/web/src/app/${file}`);
   for (const file of ['app.controller.ts', 'app.service.ts'])
-    tree.delete(`apps/${name}-api/src/app/${file}`);
+    tree.delete(`apps/${name}/api/src/app/${file}`);
   // Native library generators add placeholder sources; the templates below own them.
   for (const library of ['api', 'frontend/api-client', 'frontend/data-access', 'frontend/feature'])
-    tree.delete(`libs/${name}/${library}/src/lib`);
+    tree.delete(`apps/${name}/libs/${library}/src/lib`);
   const rootPackage = JSON.parse(tree.read('package.json')!.toString());
   // Runtime dependencies the generated API imports and the tools its migration
   // targets run, at the workspace's versions.
@@ -169,7 +170,7 @@ export default async function product(tree: Tree, options: ProductOptions) {
     'zod',
   ];
   tree.write(
-    `apps/${name}-api/package.json`,
+    `apps/${name}/api/package.json`,
     JSON.stringify(
       {
         name: `@application-foundation/${name}-api-app`,
@@ -201,6 +202,9 @@ export default async function product(tree: Tree, options: ProductOptions) {
     title,
     // PostgreSQL role and database identifier for the product's own business database.
     database: name.replaceAll('-', '_'),
+    // __dot__gitignore becomes the product repository's .gitignore; a literal
+    // .gitignore here would apply to these template files.
+    dot: '.',
     tmpl: '',
   });
   for (const kind of ['web', 'api']) {
@@ -208,27 +212,27 @@ export default async function product(tree: Tree, options: ProductOptions) {
     const project = getProjects(tree).get(key)!;
     project.targets ??= {};
     project.targets.typecheck = {
-      command: `tsc --noEmit -p apps/${key}/tsconfig.app.json`,
+      command: `tsc --noEmit -p apps/${name}/${kind}/tsconfig.app.json`,
       dependsOn: [{ target: 'api-generate', projects: [`${name}-api`] }],
     };
     if (kind === 'api') {
-      const client = `libs/${name}/frontend/api-client`;
+      const client = `apps/${name}/libs/frontend/api-client`;
       project.targets['api-generate'] = {
-        command: `tsx --tsconfig tsconfig.base.json apps/${name}-api/openapi.ts && openapi-typescript ${client}/generated/openapi.json -o ${client}/src/schema.d.ts`,
+        command: `tsx --tsconfig tsconfig.base.json apps/${name}/api/openapi.ts && openapi-typescript ${client}/generated/openapi.json -o ${client}/src/schema.d.ts`,
       };
       // Explicit operator commands against the configured product database; nothing
       // migrates on startup. The environment example is the default configuration.
-      const env = { DOTENV_CONFIG_PATH: `apps/${name}-api/.env.example` };
+      const env = { DOTENV_CONFIG_PATH: `apps/${name}/api/.env.example` };
       project.targets['db-generate'] = {
         executor: 'nx:run-commands',
         cache: false,
-        options: { command: `drizzle-kit generate --config libs/${name}/api/drizzle.config.ts`, env },
+        options: { command: `drizzle-kit generate --config apps/${name}/libs/api/drizzle.config.ts`, env },
       };
       project.targets['db-migrate'] = {
         executor: 'nx:run-commands',
         cache: false,
         options: {
-          command: `tsx --tsconfig tsconfig.base.json tools/migrate.ts libs/${name}/api/migrations`,
+          command: `tsx --tsconfig tsconfig.base.json tools/migrate.ts apps/${name}/libs/api/migrations`,
           env,
         },
       };
@@ -248,7 +252,7 @@ export default async function product(tree: Tree, options: ProductOptions) {
       project.targets.seo = {
         dependsOn: ['build'],
         cache: false,
-        command: `tsx tools/seo/src/cli.ts --config apps/${name}-web/seo.json --output artifacts/seo/${name}-web`,
+        command: `tsx tools/seo/src/cli.ts --config apps/${name}/web/seo.json --output artifacts/seo/${name}-web`,
       };
       project.targets.build = {
         ...project.targets.build,

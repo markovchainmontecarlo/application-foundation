@@ -23,7 +23,7 @@ export default async function productUi(
     throw Error('Supply a kebab-case name and a valid user port');
   const projects = getProjects(tree);
   if (
-    [`apps/${name}`, `libs/${name}`].some(
+    [`apps/${name}`].some(
       (root) => tree.children(root).length,
     ) ||
     [...projects.keys()].some((p) => p === name || p.startsWith(name + '-'))
@@ -44,7 +44,7 @@ export default async function productUi(
   // library; restore the per-library path entry the native generator adds.
   const paths = tree.read('tsconfig.base.json');
   await applicationGenerator(tree, {
-    directory: `apps/${name}`,
+    directory: `apps/${name}/web`,
     name,
     style: 'css',
     bundler: 'vite',
@@ -60,7 +60,7 @@ export default async function productUi(
     tags: `scope:${name},platform:frontend,type:app`,
   });
   await libraryGenerator(tree, {
-    directory: `libs/${name}/frontend/feature`,
+    directory: `apps/${name}/libs/frontend/feature`,
     name: `${name}-feature`,
     importPath: `@application-foundation/feature/${name}`,
     style: 'css',
@@ -74,8 +74,8 @@ export default async function productUi(
     tags: `scope:${name},platform:frontend,type:feature`,
   });
   if (paths) tree.write('tsconfig.base.json', paths);
-  for (const file of tree.children(`apps/${name}/src/app`))
-    tree.delete(`apps/${name}/src/app/${file}`);
+  for (const file of tree.children(`apps/${name}/web/src/app`))
+    tree.delete(`apps/${name}/web/src/app/${file}`);
   const title = name
     .split('-')
     .map((s) => s[0].toUpperCase() + s.slice(1))
@@ -90,16 +90,16 @@ export default async function productUi(
   app.implicitDependencies = [...(app.implicitDependencies ?? []), 'seo'];
   app.targets = {
     ...app.targets,
-    typecheck: { command: `tsc --noEmit -p apps/${name}/tsconfig.app.json` },
+    typecheck: { command: `tsc --noEmit -p apps/${name}/web/tsconfig.app.json` },
     seo: {
       dependsOn: ['build'],
       cache: false,
-      command: `tsx tools/seo/src/cli.ts --config apps/${name}/seo.json --output artifacts/seo/${name}`,
+      command: `tsx tools/seo/src/cli.ts --config apps/${name}/web/seo.json --output artifacts/seo/${name}`,
     },
     'test-ui': {
       dependsOn: ['build'],
       cache: false,
-      command: `playwright test --config apps/${name}/playwright.config.ts`,
+      command: `playwright test --config apps/${name}/web/playwright.config.ts`,
     },
   };
   updateProjectConfiguration(tree, name, app);
@@ -107,6 +107,6 @@ export default async function productUi(
   tree.write(
     'docs/capabilities.md',
     tree.read('docs/capabilities.md')!.toString() +
-      `\n- [${title} UI preview](../apps/${name}/AGENTS.md): editable theme and three screen entry points; business behavior is unimplemented.\n`,
+      `\n- [${title} UI preview](../apps/${name}/web/AGENTS.md): editable theme and three screen entry points; business behavior is unimplemented.\n`,
   );
 }

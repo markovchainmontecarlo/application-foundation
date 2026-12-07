@@ -1,0 +1,66 @@
+@import '../../../../libs/shared/ui/src/styles.css';
+@source '../../libs/frontend/feature/src';
+@source '../../../../libs/shared/account/src';
+/* Editable starting values. Define the product's own visual identity here. */
+:root {
+  /* Primitive palette: the only declarations that hold raw colors. */
+  --app-white: #ffffff;
+  --app-grey-50: #f6f7f9;
+  --app-grey-100: #eceef2;
+  --app-grey-300: #cfd4dc;
+  --app-grey-500: #687284;
+  --app-grey-800: #262b35;
+  --app-grey-900: #161a21;
+  --app-blue-300: #8fb3f5;
+  --app-blue-600: #2f5fd0;
+  --app-red-600: #c0362c;
+  /* Semantic roles. */
+  --background: var(--app-grey-50);
+  --foreground: var(--app-grey-900);
+  --card: var(--app-white);
+  --card-foreground: var(--app-grey-900);
+  --primary: var(--app-blue-600);
+  --primary-foreground: var(--app-white);
+  --secondary: var(--app-grey-100);
+  --secondary-foreground: var(--app-grey-900);
+  --muted: var(--app-grey-100);
+  --muted-foreground: var(--app-grey-500);
+  --accent: var(--app-grey-100);
+  --accent-foreground: var(--app-grey-900);
+  --destructive: var(--app-red-600);
+  --border: var(--app-grey-300);
+  --input: var(--app-grey-300);
+  --ring: var(--app-blue-600);
+  --radius: 0.5rem;
+  --font-body: ui-sans-serif, system-ui, sans-serif;
+  --font-heading: ui-sans-serif, system-ui, sans-serif;
+  --heading-weight: 700;
+  /* Component tokens. */
+  --control-radius: 0.5rem;
+  --control-height: 2.5rem;
+  --control-padding-inline: 1rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: var(--app-grey-900);
+    --foreground: var(--app-grey-50);
+    --card: var(--app-grey-800);
+    --card-foreground: var(--app-grey-50);
+    --primary: var(--app-blue-300);
+    --primary-foreground: var(--app-grey-900);
+    --secondary: var(--app-grey-800);
+    --secondary-foreground: var(--app-grey-50);
+    --muted: var(--app-grey-800);
+    --muted-foreground: var(--app-grey-300);
+    --accent: var(--app-grey-800);
+    --accent-foreground: var(--app-grey-50);
+    --border: var(--app-grey-500);
+    --input: var(--app-grey-500);
+    --ring: var(--app-blue-300);
+  }
+}
+/* Layout lives in feature markup as Tailwind utilities; keep this file to tokens and effects. */
+body {
+  background: var(--background);
+  color: var(--foreground);
+}

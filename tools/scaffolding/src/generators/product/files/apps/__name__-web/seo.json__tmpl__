@@ -1,1 +1,0 @@
-{"name":"<%= name %>-web","defaultAudience":"authenticated-app","artifactDir":"dist/apps/<%= name %>-web","viteConfig":"apps/<%= name %>-web/vite.config.mts"}

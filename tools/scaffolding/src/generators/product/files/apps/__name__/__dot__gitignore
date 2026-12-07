@@ -1,0 +1,7 @@
+# This directory is the product's own repository; the monorepo's .gitignore does
+# not apply inside it.
+.env
+.env.*
+!.env.example
+vite.config.*.timestamp*
+.DS_Store
