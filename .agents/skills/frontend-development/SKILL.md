@@ -5,16 +5,16 @@ description: Build and change screens and interactions in an existing Applicatio
 
 # Application Foundation frontend development
 
-Work in the product's owned source. Read the root [AGENTS](../../../AGENTS.md), the product owner (`apps/<product>-web/AGENTS.md`; `apps/<name>/AGENTS.md` for a `product-ui` preview) and the closest library `AGENTS.md`. For a new product use [product scaffolding](../product-scaffolding/SKILL.md) instead.
+Work in the product's owned source. Read the root [AGENTS](../../../AGENTS.md), the product owner (`apps/<product>/AGENTS.md`; `apps/<name>/web/AGENTS.md` for a `product-ui` preview) and the closest library `AGENTS.md`. For a new product use [product scaffolding](../product-scaffolding/SKILL.md) instead.
 
 ## Where the code goes
 
 | Concern | Owner |
 | --- | --- |
-| Bootstrap and routes | `apps/<product>-web/src/` (`apps/<name>/src/` for a `product-ui` preview); composition only |
-| Screens, interactions and page layout | `libs/<product>/frontend/feature/src/` |
-| Data loading and mapping generated transport to UI-owned models | `libs/<product>/frontend/data-access/src/` (functional products) |
-| Generated OpenAPI client | `libs/<product>/frontend/api-client/`; regenerate with `npm run api:generate`, never hand-edit |
+| Bootstrap and routes | `apps/<product>/web/src/`; composition only |
+| Screens, interactions and page layout | `apps/<product>/libs/frontend/feature/src/` |
+| Data loading and mapping generated transport to UI-owned models | `apps/<product>/libs/frontend/data-access/src/` (functional products) |
+| Generated OpenAPI client | `apps/<product>/libs/frontend/api-client/`; regenerate with `npm run api:generate`, never hand-edit |
 | Controls, tokens, themes and shell layouts | The owners named by the [design system](../design-system/SKILL.md) |
 | Signed-in gating | `AccountGate` from `@application-foundation/shared-account` around signed-in screens; the API enforces the product grant independently |
 

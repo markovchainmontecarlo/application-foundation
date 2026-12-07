@@ -4,9 +4,9 @@
 
 ## Where values live
 
-| Layer | Owner | Example (from `apps/app-web/src/styles.css`) |
+| Layer | Owner | Example (from `apps/app/web/src/styles.css`) |
 | --- | --- | --- |
-| Palette primitives (the only raw colors) | The application stylesheet `apps/<product>-web/src/styles.css`, or a skin file `src/styles/skins/<name>.css` in the same project (see [theming](theming.md)) | `--app-blue-600: #2f5fd0;` |
+| Palette primitives (the only raw colors) | The application stylesheet `apps/<product>/web/src/styles.css`, or a skin file `src/styles/skins/<name>.css` in the same project (see [theming](theming.md)) | `--app-blue-600: #2f5fd0;` |
 | Core semantic roles | Same owner, referencing its primitives | `--primary: var(--app-blue-600);` |
 | Component tokens (control radius, height and inline padding) | Same owner | `--control-radius: 0.5rem;` |
 | Application breakpoints | An `@theme` block in the application stylesheet, when the application needs its own | `--breakpoint-narrow: 761px;` |
@@ -18,7 +18,7 @@ Feature markup uses the mapped Tailwind utilities (`bg-primary`, `text-muted-for
 
 ## Change an application's value
 
-1. Edit the primitive or role in `apps/<product>-web/src/styles.css`. Add a new color as a `--<product>-*` primitive and point the role at it.
+1. Edit the primitive or role in `apps/<product>/web/src/styles.css`. Add a new color as a `--<product>-*` primitive and point the role at it.
 2. Change every mode block that sets the role: the light `:root` block, the `prefers-color-scheme: dark` block and any attribute-scoped alternative theme (see [theming](theming.md)).
 3. For a section with different colors, override the semantic roles on a wrapper scope so shared controls inside inherit them (requirement “Section overrides inherit through scoped tokens”).
 

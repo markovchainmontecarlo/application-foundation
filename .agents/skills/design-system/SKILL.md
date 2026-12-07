@@ -5,7 +5,7 @@ description: Find, reuse and change Application Foundation's shared controls, de
 
 # Application Foundation design system
 
-The design system is existing source, not a separate package or registry. Shared controls and the semantic-token mapping live in `libs/shared/ui` (imported as `@application-foundation/shared-ui`); each application's stylesheet `apps/<product>-web/src/styles.css` owns its palette, semantic roles and component tokens; feature markup owns page composition and any application shell with Tailwind utilities. Requirements are in the living specifications linked from each reference; this skill routes to them and does not restate them.
+The design system is existing source, not a separate package or registry. Shared controls and the semantic-token mapping live in `libs/shared/ui` (imported as `@application-foundation/shared-ui`); each application's stylesheet `apps/<product>/web/src/styles.css` owns its palette, semantic roles and component tokens; feature markup owns page composition and any application shell with Tailwind utilities. Requirements are in the living specifications linked from each reference; this skill routes to them and does not restate them.
 
 Read the repository [AGENTS](../../../AGENTS.md) and the closest application or library `AGENTS.md` first.
 
@@ -21,7 +21,7 @@ Read the repository [AGENTS](../../../AGENTS.md) and the closest application or 
 
 ## Starting point
 
-Generated applications, including the initial `app`, import `libs/shared/ui/src/styles.css` from their stylesheet and declare neutral `--<product>-*` primitives, semantic roles, component tokens and a `prefers-color-scheme: dark` block. They ship no application shell: the landing page is a single `<main>`. `product-ui` previews follow the same stylesheet pattern in `apps/<name>/src/styles.css`, without a dark block.
+Generated applications, including the initial `app`, import `libs/shared/ui/src/styles.css` from their stylesheet and declare neutral `--<product>-*` primitives, semantic roles, component tokens and a `prefers-color-scheme: dark` block. They ship no application shell: the landing page is a single `<main>`. `product-ui` previews follow the same stylesheet pattern in `apps/<name>/web/src/styles.css`, without a dark block.
 
 ## Rules that hold everywhere
 

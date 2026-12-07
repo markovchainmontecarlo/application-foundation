@@ -17,7 +17,7 @@ Read the repository [AGENTS](../../../AGENTS.md), the [foundation overview](../.
 | AGENTS / Governance | Discovery routing / repository policy                                                  |
 | Nx generators       | Repeatable structure from explicit decisions; generated code is editable               |
 | Shared capabilities | Reusable behavior with an owner; application data and intentional differences remain local |
-| Initial `app` application | Generated starting point: anonymous Hello world landing page, protected profile endpoint, neutral theme; see its [owner](../../../apps/app-web/AGENTS.md) |
+| Initial `app` application | Generated starting point: anonymous Hello world landing page, protected profile endpoint, neutral theme; see its [owner](../../../apps/app/AGENTS.md) |
 
 AI defines scope, business meaning, permissions, architecture decisions, visuals and meaningful verification. Nx generates wiring. Generated, implemented and independently verified are different states. Never claim one from another.
 

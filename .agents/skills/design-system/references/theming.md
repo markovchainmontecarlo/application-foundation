@@ -1,6 +1,6 @@
 # Theming: author an application theme
 
-An application's theme is its stylesheet, `apps/<product>-web/src/styles.css` (`apps/<name>/src/styles.css` for a `product-ui` preview). It imports the shared mapping in [`libs/shared/ui/src/styles.css`](../../../../libs/shared/ui/src/styles.css) and supplies values; there is no theme registry or shared theme catalogue. [`apps/app-web/src/styles.css`](../../../../apps/app-web/src/styles.css) is the generated neutral starting point.
+An application's theme is its stylesheet, `apps/<product>/web/src/styles.css`, for applications and `product-ui` previews alike. It imports the shared mapping in [`libs/shared/ui/src/styles.css`](../../../../libs/shared/ui/src/styles.css) and supplies values; there is no theme registry or shared theme catalogue. [`apps/app/web/src/styles.css`](../../../../apps/app/web/src/styles.css) is the generated neutral starting point.
 
 **Requirements:** [semantic tokens](../../../../openspec/specs/visual/theming/semantic-tokens/spec.md) (“Products supply the core semantic values”, “Products own themes, layout and composition”, “Reusable visual decisions are tokens”, “Section overrides inherit through scoped tokens”, “Theme declarations are not blanket exemptions”) and [styling ownership](../../../../openspec/specs/architecture/foundation/styling-ownership/spec.md).
 
@@ -22,7 +22,7 @@ When the application offers more than one theme, scope each alternative to an at
 
 ## Skin files
 
-An application with several full palettes can keep each in its own file, `apps/<product>-web/src/styles/skins/<name>.css`, imported from `src/styles.css`. Stylelint derives a skin's primitive prefix from its file name: `skins/<name>.css` may declare raw colors only as `--<name>-*` primitives (see `color-ownership` in the [rule matrix](../../../../tools/eslint-plugin-architecture/README.md#rule-matrix)). Scope each skin's role assignments to its own attribute, as for alternative themes. No application currently ships skin files.
+An application with several full palettes can keep each in its own file, `apps/<product>/web/src/styles/skins/<name>.css`, imported from `src/styles.css`. Stylelint derives a skin's primitive prefix from its file name: `skins/<name>.css` may declare raw colors only as `--<name>-*` primitives (see `color-ownership` in the [rule matrix](../../../../tools/eslint-plugin-architecture/README.md#rule-matrix)). Scope each skin's role assignments to its own attribute, as for alternative themes. No application currently ships skin files.
 
 ## Checks
 

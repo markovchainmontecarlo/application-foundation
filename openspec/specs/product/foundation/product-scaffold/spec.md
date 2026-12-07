@@ -22,7 +22,7 @@ The product generator SHALL require a lowercase kebab-case product name and two 
 
 ### Requirement: Existing destinations are never overwritten
 
-The product generator SHALL refuse generation when any product destination directory (`apps/<name>-web`, `apps/<name>-api`, `libs/<name>`) already has content or any Nx project is named `<name>` or starts with `<name>-`.
+The product generator SHALL refuse generation when the product's directory (`apps/<name>`) already has content or any Nx project is named `<name>` or starts with `<name>-`.
 
 #### Scenario: Occupied destination
 
@@ -47,7 +47,7 @@ The product generator SHALL emit a thin React web app, a thin NestJS API app and
 - **WHEN** a contributor generates product `workshop`
 - **THEN** the workspace gains `workshop-web`, `workshop-api`, `workshop-feature`, `workshop-feature-api`, `workshop-api-client` and `workshop-data-access`, all tagged `scope:workshop`
 
-Generated product libraries SHALL place frontend features, UI, data-access and API-client under libs/<product>/frontend and backend responsibilities under libs/<product>/api. Native metadata and imports SHALL agree with this organization. Directories SHALL NOT require separate projects unless a useful enforceable project boundary needs one.
+A generated product SHALL be one directory, `apps/<product>`, with its web app in `web/`, its API in `api/`, frontend features, UI, data-access and API-client under `libs/frontend` and backend responsibilities under `libs/api`. Native metadata and imports SHALL agree with this organization. Directories SHALL NOT require separate projects unless a useful enforceable project boundary needs one.
 
 #### Scenario: Generated ownership
 
@@ -74,7 +74,7 @@ A generated product SHALL provide native targets to regenerate its API transport
 
 ### Requirement: Generation writes only inside the product without inventing behavior
 
-The product generator SHALL write only inside the product's own directories (`apps/<name>-web`, `apps/<name>-api`, `libs/<name>`). Product import names SHALL follow the fixed workspace patterns `@application-foundation/<layer>/<name>`, so no shared file gains a per-product entry. The generated feature SHALL render the neutral Hello world page rather than simulating business behavior.
+The product generator SHALL write only inside the product's own directory (`apps/<name>`). Product import names SHALL follow the fixed workspace patterns `@application-foundation/<layer>/<name>`, so no shared file gains a per-product entry. The generated feature SHALL render the neutral Hello world page rather than simulating business behavior.
 
 #### Scenario: Shared root files after generation
 

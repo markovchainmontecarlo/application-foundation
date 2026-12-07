@@ -27,7 +27,7 @@ Add a `seo.json` and an ordinary Nx target, following an existing app. Mark an `
   "publicOrigin": "https://example.test",
   "defaultAudience": "public-search",
   "artifactDir": "dist/apps/example-web",
-  "viteConfig": "apps/example-web/vite.config.mts"
+  "viteConfig": "apps/example/web/vite.config.mts"
 }
 ```
 

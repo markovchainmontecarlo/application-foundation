@@ -8,7 +8,7 @@ Lets a contributor start an independently themed product as a backend-free previ
 
 ### Requirement: Preview generation inputs and refusals
 
-The UI preview generator SHALL require a kebab-case name and an integer port between 1024 and 65535, and SHALL refuse an existing `apps/<name>` or `libs/<name>` destination, an existing project with that name or prefix, a missing capability index, or a port another app's Vite configuration already uses, all before writing.
+The UI preview generator SHALL require a kebab-case name and an integer port between 1024 and 65535, and SHALL refuse an existing `apps/<name>` destination, an existing project with that name or prefix, a missing capability index, or a port another app's Vite configuration already uses, all before writing.
 
 #### Scenario: Existing destination
 

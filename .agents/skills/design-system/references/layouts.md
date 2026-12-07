@@ -6,14 +6,14 @@
 
 ## Compose a page
 
-- Edit the screen in the application's feature library (`libs/<product>/frontend/feature/src/`) with Tailwind utilities: grid, flex, spacing, widths and responsive prefixes.
+- Edit the screen in the application's feature library (`apps/<product>/libs/frontend/feature/src/`) with Tailwind utilities: grid, flex, spacing, widths and responsive prefixes.
 - Use Tailwind's default breakpoints, or the application's own breakpoints declared in an `@theme` block of its stylesheet.
 - Keep page structure in markup. Add CSS to the application stylesheet only for what utilities cannot express clearly.
 - Reuse shared controls inside the composition ([components](components.md)); do not draw new controls for layout reasons.
 
 ## Author an application shell layout
 
-The initial `app` ships no shell: [`product-feature.tsx`](../../../../libs/app/frontend/feature/src/product-feature.tsx) renders a single anonymous `<main>`, and [`tests/app.spec.ts`](../../../../tests/app.spec.ts) asserts that the landing page has no banner, navigation or complementary landmark. Adding a shell to that page is a requirement change; update the test with it.
+The initial `app` ships no shell: [`product-feature.tsx`](../../../../apps/app/libs/frontend/feature/src/product-feature.tsx) renders a single anonymous `<main>`, and [`tests/app.spec.ts`](../../../../tests/app.spec.ts) asserts that the landing page has no banner, navigation or complementary landmark. Adding a shell to that page is a requirement change; update the test with it.
 
 1. **Layout route.** Write the shell as a component in the feature library and use it as a React Router layout route (`react-router-dom` is installed): a parent route whose element is the shell, with the pages as child routes. The app's `src/main.tsx` stays composition only: it mounts the router and the route tree the feature exports.
 2. **Stable outlet and page column.** Render the child route through one `<Outlet/>` at a fixed position in the shell's tree, inside a page column that keeps the same parent across breakpoints and layout changes. Rearrange header, navigation and panels with CSS grid areas and responsive utilities rather than by moving the outlet between branches; moving it remounts the page and loses typed input, focus and scroll.
