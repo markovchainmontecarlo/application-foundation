@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 # The application to package: its directory under apps/ and its project prefix.
 ARG APP=app
 ENV APP=$APP
@@ -13,7 +13,7 @@ COPY nx.json tsconfig*.json eslint.config.mjs vitest.config.mts ./
 ENV NX_DAEMON=false
 RUN npm run package:api
 
-FROM node:22-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 ARG APP=app
 ENV NODE_ENV=production PORT=8080
 WORKDIR /app

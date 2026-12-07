@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 # The application to build: its directory under apps/ and its project prefix.
 ARG APP=app
 WORKDIR /workspace
